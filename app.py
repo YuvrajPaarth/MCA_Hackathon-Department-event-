@@ -17,6 +17,7 @@ from components.dashboard import render_dashboard
 from components.database_explorer import render_database_explorer
 from components.query_history import render_query_history
 from components.sql_inspector import render_sql_inspector
+from components.student_analysis import render_student_analysis
 from config import CONFIG, logger
 from database import DatabaseError, verify_database_file
 from services.context_manager import ContextManager
@@ -35,6 +36,7 @@ NAV_SECTIONS = [
     "Database Explorer",
     "SQL Inspector",
     "Analytics",
+    "Student Analysis",
     "Query History",
 ]
 
@@ -702,6 +704,36 @@ def _inject_custom_css(campus_b64: str) -> None:
         .au-chat-context strong {{
             color: #7A5B18;
         }}
+        .au-student-profile-head {{
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            margin: 0.7rem 0 0.9rem;
+            padding: 0.85rem 1rem;
+            border: 1px solid rgba(42, 127, 184, 0.22);
+            border-radius: 14px;
+            background: rgba(255, 255, 255, 0.7);
+        }}
+        .au-student-name {{
+            color: #1F3552;
+            font-size: 1.25rem;
+            font-weight: 800;
+        }}
+        .au-student-meta {{
+            color: #5F7185;
+            font-size: 0.82rem;
+            margin-top: 0.18rem;
+        }}
+        .au-student-risk {{
+            padding: 0.28rem 0.65rem;
+            border: 1px solid;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.62);
+            font-size: 0.76rem;
+            font-weight: 800;
+            white-space: nowrap;
+        }}
         </style>
         """,
         unsafe_allow_html=True,
@@ -805,6 +837,8 @@ def main() -> None:
         render_sql_inspector()
     elif selected_nav == "Analytics":
         render_analytics_dashboard(db_ok, snapshot)
+    elif selected_nav == "Student Analysis":
+        render_student_analysis(db_ok)
     elif selected_nav == "Query History":
         render_query_history()
 

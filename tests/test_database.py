@@ -15,6 +15,9 @@ from analytics import (
     get_dashboard_kpis,
     get_department_comparison,
     get_fee_by_department,
+    get_student_course_analysis,
+    get_student_directory,
+    get_student_profile,
 )
 from config import CONFIG
 from database import (
@@ -125,3 +128,18 @@ def test_analytics_queries_execute_cleanly() -> None:
     )
     assert res.row_count == 10
     assert set(res.tables_accessed) == {"students", "enrollments", "courses"}
+
+
+def test_student_analysis_queries_return_profile_and_course_metrics() -> None:
+    directory = get_student_directory("U0001")
+    assert len(directory) == 1
+    assert directory.iloc[0]["student_id"] == "U0001"
+
+    profile = get_student_profile("U0001")
+    assert len(profile) == 1
+    assert 0.0 <= float(profile.iloc[0]["attendance_pct"]) <= 100.0
+    assert float(profile.iloc[0]["pending_balance"]) >= 0.0
+
+    courses = get_student_course_analysis("U0001")
+    assert len(courses) > 0
+    assert {"course_name", "attendance_pct", "total_marks"}.issubset(courses.columns)

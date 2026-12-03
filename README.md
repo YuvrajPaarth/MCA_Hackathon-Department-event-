@@ -10,7 +10,7 @@ Alliance University Intelligence is a Streamlit application for exploring the su
 - Handles multi-table questions, aggregates, filters, and session follow-ups.
 - Uses xAI Grok (or Groq) for planning, one safe SQL-repair attempt, and result-grounded synthesis when a key is configured. Grok also answers general questions without claiming they are database results.
 - Works without a key through the local schema-aware fallback engine, which is visibly identified in the UI.
-- Provides a live dashboard, analytics, query workspace, agent activity timeline, schema explorer, SQL inspector, and session history.
+- Provides a live dashboard, analytics, student-wise analysis, query workspace, agent activity timeline, schema explorer, SQL inspector, and session history.
 
 ## Architecture and workflow
 

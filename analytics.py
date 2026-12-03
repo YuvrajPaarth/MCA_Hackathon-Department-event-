@@ -349,6 +349,126 @@ def get_student_level_insights(department: str | None = None) -> pd.DataFrame:
     )
 
 
+def get_student_directory(search_text: str = "") -> pd.DataFrame:
+    """Return the searchable student directory used by Student Analysis."""
+    search = search_text.strip()
+    clauses = ["1 = 1"]
+    params: tuple[Any, ...] = ()
+    if search:
+        pattern = f"%{search}%"
+        clauses.append("(student_id LIKE ? OR full_name LIKE ? OR department LIKE ? OR email LIKE ?)")
+        params = (pattern, pattern, pattern, pattern)
+    return execute_internal_read(
+        f"""
+        SELECT student_id, full_name, department, semester, email, admission_year
+        FROM students
+        WHERE {' AND '.join(clauses)}
+        ORDER BY full_name, student_id
+        """,
+        params=params,
+    )
+
+
+def get_student_profile(student_id: str) -> pd.DataFrame:
+    """Return one read-only, pre-aggregated profile row for a student."""
+    return execute_internal_read(
+        """
+        WITH att AS (
+            SELECT
+                student_id,
+                ROUND(100.0 * SUM(classes_attended) / NULLIF(SUM(total_classes), 0), 2) AS attendance_pct,
+                SUM(classes_attended) AS classes_attended,
+                SUM(total_classes) AS total_classes
+            FROM attendance
+            WHERE student_id = ?
+            GROUP BY student_id
+        ),
+        perf AS (
+            SELECT
+                student_id,
+                ROUND(AVG(internal_marks), 2) AS avg_internal_marks,
+                ROUND(AVG(exam_marks), 2) AS avg_exam_marks,
+                ROUND(AVG(assignment_score), 2) AS avg_assignment_score,
+                ROUND(AVG(internal_marks + exam_marks), 2) AS avg_total_marks,
+                COUNT(*) AS assessed_courses
+            FROM assessments
+            WHERE student_id = ?
+            GROUP BY student_id
+        ),
+        fees AS (
+            SELECT
+                student_id,
+                ROUND(SUM(total_fees), 2) AS total_fees,
+                ROUND(SUM(amount_paid), 2) AS amount_paid,
+                ROUND(SUM(total_fees - amount_paid), 2) AS pending_balance,
+                MAX(payment_status) AS payment_status
+            FROM fee_payments
+            WHERE student_id = ?
+            GROUP BY student_id
+        )
+        SELECT
+            s.student_id,
+            s.full_name,
+            s.department,
+            s.semester,
+            s.email,
+            s.admission_year,
+            COALESCE(a.attendance_pct, 0) AS attendance_pct,
+            COALESCE(a.classes_attended, 0) AS classes_attended,
+            COALESCE(a.total_classes, 0) AS total_classes,
+            COALESCE(p.avg_internal_marks, 0) AS avg_internal_marks,
+            COALESCE(p.avg_exam_marks, 0) AS avg_exam_marks,
+            COALESCE(p.avg_assignment_score, 0) AS avg_assignment_score,
+            COALESCE(p.avg_total_marks, 0) AS avg_total_marks,
+            COALESCE(p.assessed_courses, 0) AS assessed_courses,
+            COALESCE(f.total_fees, 0) AS total_fees,
+            COALESCE(f.amount_paid, 0) AS amount_paid,
+            COALESCE(f.pending_balance, 0) AS pending_balance,
+            COALESCE(f.payment_status, 'Unknown') AS payment_status
+        FROM students s
+        LEFT JOIN att a ON s.student_id = a.student_id
+        LEFT JOIN perf p ON s.student_id = p.student_id
+        LEFT JOIN fees f ON s.student_id = f.student_id
+        WHERE s.student_id = ?
+        """,
+        params=(student_id, student_id, student_id, student_id),
+    )
+
+
+def get_student_course_analysis(student_id: str) -> pd.DataFrame:
+    """Return course-level attendance and performance for one student."""
+    return execute_internal_read(
+        """
+        SELECT
+            c.course_id,
+            c.course_name,
+            c.faculty_name,
+            c.department,
+            e.academic_year,
+            ROUND(100.0 * COALESCE(a.classes_attended, 0) / NULLIF(a.total_classes, 0), 2) AS attendance_pct,
+            ROUND(COALESCE(p.internal_marks, 0), 2) AS internal_marks,
+            ROUND(COALESCE(p.exam_marks, 0), 2) AS exam_marks,
+            ROUND(COALESCE(p.assignment_score, 0), 2) AS assignment_score,
+            ROUND(COALESCE(p.internal_marks, 0) + COALESCE(p.exam_marks, 0), 2) AS total_marks
+        FROM enrollments e
+        JOIN courses c ON c.course_id = e.course_id
+        LEFT JOIN (
+            SELECT student_id, course_id, SUM(classes_attended) AS classes_attended, SUM(total_classes) AS total_classes
+            FROM attendance
+            GROUP BY student_id, course_id
+        ) a ON a.student_id = e.student_id AND a.course_id = e.course_id
+        LEFT JOIN (
+            SELECT student_id, course_id, AVG(internal_marks) AS internal_marks, AVG(exam_marks) AS exam_marks, AVG(assignment_score) AS assignment_score
+            FROM assessments
+            GROUP BY student_id, course_id
+        ) p ON p.student_id = e.student_id AND p.course_id = e.course_id
+        WHERE e.student_id = ?
+        ORDER BY c.course_name, e.academic_year
+        """,
+        params=(student_id,),
+    )
+
+
 def get_admission_cohort_trends() -> pd.DataFrame:
     """Real chronological cohort summary by admission_year."""
     return execute_internal_read(

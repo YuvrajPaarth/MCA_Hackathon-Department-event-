@@ -42,6 +42,7 @@ def test_streamlit_app_all_sections_render_without_exceptions() -> None:
         "Database Explorer",
         "SQL Inspector",
         "Analytics",
+        "Student Analysis",
         "Query History",
     ]:
         at.radio[0].set_value(section).run()
