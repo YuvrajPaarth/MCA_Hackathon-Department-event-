@@ -196,13 +196,17 @@ def render_chat_interface(db_ok: bool, compact: bool = False) -> None:
 
     # Query input form
     with st.form("ai_query_form", clear_on_submit=True):
-        user_question = st.text_area(
-            "Your question",
-            placeholder="Ask about students, fees, attendance, courses, or anything else…",
-            height=82 if compact else 95,
-            label_visibility="visible",
-        )
-        submitted = st.form_submit_button("Ask AI", type="primary", use_container_width=True)
+        input_col, send_col = st.columns([5, 1], vertical_alignment="bottom")
+        with input_col:
+            user_question = st.text_area(
+                "Your question",
+                placeholder="Ask about students, fees, attendance, courses…",
+                height=72 if compact else 88,
+                label_visibility="visible",
+            )
+        with send_col:
+            submitted = st.form_submit_button("Send", type="primary", use_container_width=True)
+        st.caption("Enter a question, then press Send. Follow-ups remember the previous answer.")
 
     prompt_to_run = None
     if submitted and user_question.strip():

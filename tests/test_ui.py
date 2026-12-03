@@ -27,6 +27,7 @@ def test_streamlit_app_all_sections_render_without_exceptions() -> None:
     # The chatbot is available from the floating top-level AI popover.
     quick_btns = [b for b in at.button if b.key and b.key.startswith("quick_q_")]
     assert len(quick_btns) == 4
+    assert any(b.label == "Send" for b in at.button)
     quick_btns[0].click().run()
     assert not at.exception, f"Quick prompt execution raised exception: {at.exception}"
     ex_btns = [b for b in at.button if b.key and b.key.startswith("ex_q_")]

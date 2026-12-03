@@ -493,6 +493,7 @@ def _inject_custom_css(campus_b64: str) -> None:
             position: fixed !important;
             inset: auto !important;
             transform: none !important;
+            width: min(470px, calc(100vw - 1rem)) !important;
             background: rgba(255, 255, 255, 0.9);
             border: 1px solid rgba(68, 107, 139, 0.2);
             box-shadow: 0 18px 42px rgba(54, 84, 111, 0.18);
@@ -502,6 +503,22 @@ def _inject_custom_css(campus_b64: str) -> None:
             bottom: 5.5rem !important;
             max-width: calc(100vw - 2rem) !important;
             z-index: 1001 !important;
+        }}
+        div[data-testid="stPopoverBody"] div[data-testid="stForm"] {{
+            margin-top: 0.65rem;
+            padding: 0.7rem 0.75rem 0.55rem;
+            border: 1px solid rgba(42, 127, 184, 0.2);
+            border-radius: 12px;
+            background: rgba(239, 247, 253, 0.62);
+        }}
+        div[data-testid="stPopoverBody"] textarea {{
+            min-height: 52px !important;
+            max-height: 100px !important;
+            resize: vertical;
+        }}
+        div[data-testid="stPopoverBody"] div[data-testid="stCaptionContainer"] {{
+            margin-top: 0.25rem;
+            font-size: 0.72rem;
         }}
         .au-ai-panel-title, .au-ai-empty-state strong {{
             color: #1F3552;
@@ -703,6 +720,13 @@ def _inject_custom_css(campus_b64: str) -> None:
         }}
         .au-chat-context strong {{
             color: #7A5B18;
+        }}
+        @media (max-width: 768px) {{
+            div[data-testid="stPopoverBody"] {{
+                width: calc(100vw - 1rem) !important;
+                right: 0.5rem !important;
+                bottom: 5rem !important;
+            }}
         }}
         .au-student-profile-head {{
             display: flex;
