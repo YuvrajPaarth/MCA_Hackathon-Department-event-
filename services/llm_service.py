@@ -1,4 +1,4 @@
-"""Groq LLM integration for natural-language understanding, SQL planning, and synthesis."""
+"""Optional Grok/Groq LLM integration for planning, repair, and synthesis."""
 
 from __future__ import annotations
 
@@ -10,12 +10,12 @@ from config import CONFIG, logger
 
 
 class LLMServiceError(Exception):
-    """Raised when Groq LLM call fails or cannot return valid structured output."""
+    """Raised when an optional LLM provider cannot return a usable response."""
 
 
 @dataclass(frozen=True)
 class LLMQueryPlan:
-    """Structured plan returned by the Groq LLM."""
+    """Structured plan returned by the configured LLM provider."""
 
     needs_clarification: bool
     clarification_question: str
@@ -67,8 +67,14 @@ Return ONLY valid JSON matching this exact schema:
 
 def check_llm_status() -> tuple[bool, str]:
     """Return connection readiness status without revealing any secret values."""
+    if CONFIG.has_grok_key:
+        try:
+            import openai  # noqa: F401
+        except ImportError:
+            return False, "Fallback Mode (openai package not installed for Grok)"
+        return True, f"Grok Connected ({CONFIG.grok_model})"
     if not CONFIG.has_groq_key:
-        return False, "Fallback Mode (GROQ_API_KEY not configured)"
+        return False, "Fallback Mode (no GROK_API_KEY/XAI_API_KEY or GROQ_API_KEY configured)"
     try:
         import groq  # noqa: F401
     except ImportError:
@@ -76,26 +82,45 @@ def check_llm_status() -> tuple[bool, str]:
     return True, f"Groq Connected ({CONFIG.groq_model})"
 
 
-class GroqLLMService:
-    """Wrapper around Groq Chat Completions for structured NL-to-SQL and insight narration."""
+class UniversityLLMService:
+    """Provider-aware wrapper around Grok and Groq chat completions."""
 
     def __init__(self) -> None:
         self._client = None
+        self._provider: str | None = None
 
     def _get_client(self):
-        if not CONFIG.has_groq_key:
-            raise LLMServiceError("GROQ_API_KEY is not configured in environment.")
-        if self._client is None:
-            from groq import Groq
+        provider = CONFIG.llm_provider
+        if provider is None:
+            raise LLMServiceError("No GROK/XAI or GROQ API key is configured in environment.")
+        if self._client is None or self._provider != provider:
+            if provider == "Grok (xAI)":
+                from openai import OpenAI
 
-            self._client = Groq(api_key=CONFIG.groq_api_key, timeout=20.0)
-        return self._client
+                self._client = OpenAI(
+                    api_key=CONFIG.grok_api_key,
+                    base_url=CONFIG.xai_base_url,
+                    timeout=20.0,
+                )
+            else:
+                from groq import Groq
+
+                self._client = Groq(api_key=CONFIG.groq_api_key, timeout=20.0)
+            self._provider = provider
+        return self._client, provider
+
+    @staticmethod
+    def _models_for(provider: str) -> list[str]:
+        if provider == "Grok (xAI)":
+            return [CONFIG.grok_model]
+        models = [CONFIG.groq_model]
+        if CONFIG.groq_fallback_model and CONFIG.groq_fallback_model != CONFIG.groq_model:
+            models.append(CONFIG.groq_fallback_model)
+        return models
 
     def _call_json_completion(self, messages: list[dict[str, str]]) -> tuple[dict[str, Any], str]:
-        client = self._get_client()
-        models_to_try = [CONFIG.groq_model]
-        if CONFIG.groq_fallback_model and CONFIG.groq_fallback_model != CONFIG.groq_model:
-            models_to_try.append(CONFIG.groq_fallback_model)
+        client, provider = self._get_client()
+        models_to_try = self._models_for(provider)
 
         last_exc: Exception | None = None
         for model_name in models_to_try:
@@ -111,12 +136,12 @@ class GroqLLMService:
                 parsed = json.loads(content)
                 return parsed, model_name
             except Exception as exc:
-                # Never log API keys or full headers.
-                logger.warning("Groq call failed on model %s: %s", model_name, type(exc).__name__)
+                # Never log keys, request headers, or full user prompts.
+                logger.warning("%s call failed on model %s: %s", provider, model_name, type(exc).__name__)
                 last_exc = exc
 
         raise LLMServiceError(
-            f"Groq AI service unavailable ({type(last_exc).__name__ if last_exc else 'Unknown error'})."
+            f"{provider} service unavailable ({type(last_exc).__name__ if last_exc else 'Unknown error'})."
         )
 
     def plan_query(
@@ -125,7 +150,7 @@ class GroqLLMService:
         schema_prompt: str,
         context_prompt: str,
     ) -> LLMQueryPlan:
-        """Ask Groq LLM to interpret the question, plan execution, and generate SQL."""
+        """Ask the configured LLM to interpret a university question and generate SQL."""
         user_prompt = (
             f"{schema_prompt}\n\n"
             f"{context_prompt}\n\n"
@@ -205,10 +230,10 @@ class GroqLLMService:
         sample_records_json: str,
     ) -> str:
         """Generate a grounded natural-language summary strictly from retrieved database facts."""
-        if not CONFIG.has_groq_key:
-            raise LLMServiceError("GROQ_API_KEY missing.")
+        if not CONFIG.has_llm_provider:
+            raise LLMServiceError("No LLM provider key is configured.")
 
-        client = self._get_client()
+        client, provider = self._get_client()
         prompt = (
             "Summarize the database query results clearly for a university administrator.\n"
             "RULES:\n"
@@ -224,7 +249,7 @@ class GroqLLMService:
         )
         try:
             response = client.chat.completions.create(
-                model=CONFIG.groq_model,
+                model=self._models_for(provider)[0],
                 messages=[
                     {
                         "role": "system",
@@ -237,5 +262,42 @@ class GroqLLMService:
             )
             return (response.choices[0].message.content or "").strip()
         except Exception as exc:
-            logger.warning("Groq answer synthesis failed (%s); using deterministic grounded summary.", type(exc).__name__)
+            logger.warning("%s answer synthesis failed (%s); using deterministic grounded summary.", provider, type(exc).__name__)
             raise LLMServiceError(f"Synthesis unavailable: {type(exc).__name__}") from exc
+
+    def answer_general_question(self, question: str) -> str:
+        """Answer a non-database question with Grok, without inventing a database result."""
+        if not CONFIG.has_grok_key:
+            raise LLMServiceError("Grok is not configured.")
+
+        client, provider = self._get_client()
+        try:
+            response = client.chat.completions.create(
+                model=self._models_for(provider)[0],
+                messages=[
+                    {
+                        "role": "system",
+                        "content": (
+                            "You are Grok, a helpful general-purpose assistant inside a university "
+                            "analytics application. Answer directly and accurately. Do not claim that "
+                            "your answer came from the university database unless database results are provided."
+                        ),
+                    },
+                    {"role": "user", "content": question},
+                ],
+                temperature=0.4,
+                max_tokens=700,
+            )
+            answer = (response.choices[0].message.content or "").strip()
+            if not answer:
+                raise LLMServiceError("Grok returned an empty response.")
+            return answer
+        except LLMServiceError:
+            raise
+        except Exception as exc:
+            logger.warning("%s general answer failed (%s).", provider, type(exc).__name__)
+            raise LLMServiceError(f"General answer unavailable: {type(exc).__name__}") from exc
+
+
+# Backward-compatible import name used by earlier project versions.
+GroqLLMService = UniversityLLMService

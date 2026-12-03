@@ -8,7 +8,7 @@ Alliance University Intelligence is a Streamlit application for exploring the su
 
 - Discovers the six supplied tables and their relationships: `students`, `courses`, `enrollments`, `assessments`, `attendance`, and `fee_payments`.
 - Handles multi-table questions, aggregates, filters, and session follow-ups.
-- Uses Groq for planning, one safe SQL-repair attempt, and result-grounded synthesis when a key is configured.
+- Uses xAI Grok (or Groq) for planning, one safe SQL-repair attempt, and result-grounded synthesis when a key is configured. Grok also answers general questions without claiming they are database results.
 - Works without a key through the local schema-aware fallback engine, which is visibly identified in the UI.
 - Provides a live dashboard, analytics, query workspace, agent activity timeline, schema explorer, SQL inspector, and session history.
 
@@ -17,7 +17,7 @@ Alliance University Intelligence is a Streamlit application for exploring the su
 ```text
 Streamlit UI -> AutonomousUniversityAgent -> SQLGlot SELECT-only validation
      |                 |                            |
-Dashboard/Explorer  Groq or local planner       SQLite mode=ro
+Dashboard/Explorer  Grok/Groq or local planner  SQLite mode=ro
      |                 |                            |
 Plotly/Pandas <--- verified query result <--- supplied database
 ```
@@ -48,13 +48,16 @@ py -m pytest -q
 py -m streamlit run app.py
 ```
 
-## Optional Groq mode
+## Optional Grok or Groq mode
 
-The app starts in **Local Schema-Aware Engine** mode when no `GROQ_API_KEY` is configured, and remains fully functional. To enable Groq planning, repair, and synthesis, add a real key only to local `.env`:
+The app starts in **Local Schema-Aware Engine** mode when no provider key is configured, and remains fully functional for university-database questions. To enable **Grok** for database intelligence and general questions, add a real xAI key only to local `.env`:
 
 ```env
-GROQ_API_KEY=your_groq_key_here
+XAI_API_KEY=your_xai_key_here
+GROK_MODEL=grok-4.7
 ```
+
+`GROK_API_KEY` is accepted as an alias. `GROQ_API_KEY` remains supported as a database-only alternative.
 
 Never commit `.env`, keys, logs, or bytecode. `.gitignore` excludes them.
 

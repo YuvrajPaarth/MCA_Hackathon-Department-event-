@@ -424,7 +424,7 @@ def main() -> None:
     db_pill_color = "#38D399" if db_ok else "#F87171"
     ai_pill_color = "#42B8FF" if llm_ok else "#D8B66A"
     db_pill_text = "SQLite Read-Only Connected" if db_ok else "Database Disconnected"
-    ai_pill_text = "Groq LLM Ready" if llm_ok else "Local Schema-Aware Engine"
+    ai_pill_text = f"{CONFIG.llm_provider} Ready" if llm_ok and CONFIG.llm_provider else "Local Schema-Aware Engine"
 
     st.markdown(
         f"""

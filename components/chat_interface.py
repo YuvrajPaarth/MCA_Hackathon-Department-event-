@@ -26,6 +26,7 @@ def _render_result_card(res: AgentRunResult, msg_index: int) -> None:
     """Render AI response, SQL preview, visualization, and tabular results."""
     status_badge = {
         "completed": ("VERIFIED", "#38D399"),
+        "general": ("GROK ANSWER", "#A78BFA"),
         "clarification": ("CLARIFICATION", "#FBBF24"),
         "unsupported": ("OUT OF SCOPE", "#F472B6"),
         "error": ("ERROR", "#F87171"),
@@ -79,11 +80,11 @@ def render_chat_interface(db_ok: bool) -> None:
         unsafe_allow_html=True,
     )
 
-    if not CONFIG.has_groq_key:
+    if not CONFIG.has_llm_provider:
         st.info(
-            "**Fallback Mode Active:** `GROQ_API_KEY` is not configured in `.env`. "
+            "**Fallback Mode Active:** no `XAI_API_KEY`/`GROK_API_KEY` or `GROQ_API_KEY` is configured in `.env`. "
             "Questions are handled by the local schema-aware NL-to-SQL engine against the real SQLite database. "
-            "Add `GROQ_API_KEY` to `.env` to enable Groq LLM reasoning."
+            "Add `XAI_API_KEY` to enable Grok, including general questions, or `GROQ_API_KEY` for Groq database reasoning."
         )
 
     if not db_ok:
@@ -182,7 +183,7 @@ def render_chat_interface(db_ok: bool) -> None:
                     state="complete",
                     expanded=False,
                 )
-            elif result.status in {"clarification", "unsupported"}:
+            elif result.status in {"clarification", "unsupported", "general"}:
                 status_box.update(label="Agent completed with clarification/scope notice", state="complete", expanded=False)
             else:
                 status_box.update(label="Agent execution encountered an error", state="error", expanded=True)

@@ -14,7 +14,7 @@ from config import CONFIG, logger
 from database import DatabaseError, QueryExecutionResult, execute_validated_sql
 from query_engine import FallbackQueryPlan, build_fallback_query_plan
 from services.context_manager import ContextManager, ConversationTurn
-from services.llm_service import GroqLLMService, LLMQueryPlan, LLMServiceError
+from services.llm_service import LLMQueryPlan, LLMServiceError, UniversityLLMService
 from services.schema_service import (
     DatabaseSchemaSnapshot,
     format_schema_for_llm,
@@ -43,8 +43,8 @@ class AgentRunResult:
 
     question: str
     timestamp: str
-    mode: str  # "Groq LLM" | "Fallback Engine"
-    status: str  # "completed" | "clarification" | "unsupported" | "error"
+    mode: str  # "Grok (xAI)" | "Groq LLM" | "Fallback Engine"
+    status: str  # "completed" | "general" | "clarification" | "unsupported" | "error"
     interpretation: str
     required_tables: tuple[str, ...]
     required_columns: tuple[str, ...]
@@ -164,7 +164,7 @@ class AutonomousUniversityAgent:
     """10-step autonomous agent coordinating NL understanding, SQL validation, DB execution, and visualization."""
 
     def __init__(self) -> None:
-        self.llm_service = GroqLLMService()
+        self.llm_service = UniversityLLMService()
 
     def run(
         self,
@@ -233,14 +233,14 @@ class AutonomousUniversityAgent:
 
         # STEP 1 - UNDERSTAND
         s1 = time.perf_counter()
-        mode = "Groq LLM" if CONFIG.has_groq_key else "Fallback Engine"
+        mode = CONFIG.llm_provider or "Fallback Engine"
         plan: LLMQueryPlan | FallbackQueryPlan | None = None
         fallback_reason: str | None = None
 
-        if CONFIG.has_groq_key:
+        if CONFIG.has_llm_provider:
             try:
                 plan = self.llm_service.plan_query(question, schema_prompt, context_prompt)
-                mode = f"Groq LLM ({plan.model_used})"
+                mode = f"{CONFIG.llm_provider} ({plan.model_used})"
             except LLMServiceError as exc:
                 fallback_reason = str(exc)
                 logger.warning("Switching to local schema-aware fallback: %s", exc)
@@ -283,6 +283,44 @@ class AutonomousUniversityAgent:
             )
 
         if not plan.is_supported:
+            if CONFIG.has_grok_key and mode.startswith("Grok"):
+                general_start = time.perf_counter()
+                try:
+                    general_answer = self.llm_service.answer_general_question(question)
+                    emit(
+                        2,
+                        "GENERAL_ANSWER",
+                        "Grok General-Purpose Answer",
+                        "completed",
+                        "Answered with Grok; no university database query was generated or executed.",
+                        general_start,
+                    )
+                    return AgentRunResult(
+                        question=question,
+                        timestamp=datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                        mode=mode,
+                        status="general",
+                        interpretation="General Grok answer; not a university database result.",
+                        required_tables=(),
+                        required_columns=(),
+                        execution_plan=("Route non-database question to Grok",),
+                        generated_sql="",
+                        tables_accessed=(),
+                        row_count=0,
+                        execution_ms=0.0,
+                        total_duration_ms=round((time.perf_counter() - overall_start) * 1000.0, 2),
+                        answer=(
+                            "**Grok answer - not sourced from the university database:**\n\n"
+                            f"{general_answer}"
+                        ),
+                        dataframe=pd.DataFrame(),
+                        chart=None,
+                        chart_type="none",
+                        analysis_metrics={},
+                        trace_steps=trace,
+                    )
+                except LLMServiceError as exc:
+                    logger.warning("Grok general answer unavailable: %s", exc)
             emit(2, "ANALYSE", "Domain Compatibility Check", "warning", plan.unsupported_reason or "Out-of-domain request.", time.perf_counter())
             return AgentRunResult(
                 question=question,
@@ -329,7 +367,7 @@ class AutonomousUniversityAgent:
         # STEP 5 - VALIDATE
         s5 = time.perf_counter()
         validation = validate_sql(generated_sql, allowed_tables=CONFIG.allowed_tables)
-        if not validation.is_valid and CONFIG.has_groq_key and mode.startswith("Groq"):
+        if not validation.is_valid and CONFIG.has_llm_provider and mode.startswith(("Grok", "Groq")):
             # Safe single retry for LLM SQL validation errors
             try:
                 repaired = self.llm_service.repair_sql(
@@ -383,7 +421,7 @@ class AutonomousUniversityAgent:
         try:
             exec_result = execute_validated_sql(validation.normalized_sql)
         except DatabaseError as exc:
-            if CONFIG.has_groq_key and mode.startswith("Groq"):
+            if CONFIG.has_llm_provider and mode.startswith(("Grok", "Groq")):
                 try:
                     repaired = self.llm_service.repair_sql(
                         question=question,
@@ -475,7 +513,7 @@ class AutonomousUniversityAgent:
         # STEP 9 - RESPOND
         s9 = time.perf_counter()
         answer_text = ""
-        if CONFIG.has_groq_key and mode.startswith("Groq") and not df.empty:
+        if CONFIG.has_llm_provider and mode.startswith(("Grok", "Groq")) and not df.empty:
             try:
                 sample_json = json.dumps(df.head(25).to_dict(orient="records"), default=str)
                 answer_text = self.llm_service.synthesize_answer(

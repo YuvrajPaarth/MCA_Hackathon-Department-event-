@@ -32,6 +32,8 @@ class AppConfig:
 
     groq_model: str = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
     groq_fallback_model: str = os.getenv("GROQ_FALLBACK_MODEL", "llama-3.1-8b-instant")
+    grok_model: str = os.getenv("GROK_MODEL", "grok-4.7")
+    xai_base_url: str = os.getenv("XAI_BASE_URL", "https://api.x.ai/v1")
     sql_timeout_seconds: float = float(os.getenv("SQL_TIMEOUT_SECONDS", "5.0"))
     max_query_rows: int = int(os.getenv("MAX_QUERY_ROWS", "500"))
     max_history_turns: int = int(os.getenv("MAX_HISTORY_TURNS", "8"))
@@ -55,6 +57,31 @@ class AppConfig:
         """Whether a non-empty Groq API key is configured."""
         key = self.groq_api_key
         return bool(key and not key.lower().startswith("your_"))
+
+    @property
+    def grok_api_key(self) -> str:
+        """Return the xAI Grok API key without caching it in logs or reprs."""
+        return (os.getenv("XAI_API_KEY") or os.getenv("GROK_API_KEY") or "").strip()
+
+    @property
+    def has_grok_key(self) -> bool:
+        """Whether a non-placeholder xAI Grok API key is configured."""
+        key = self.grok_api_key
+        return bool(key and not key.lower().startswith("your_"))
+
+    @property
+    def llm_provider(self) -> str | None:
+        """Return the configured provider, preferring Grok when both keys exist."""
+        if self.has_grok_key:
+            return "Grok (xAI)"
+        if self.has_groq_key:
+            return "Groq LLM"
+        return None
+
+    @property
+    def has_llm_provider(self) -> bool:
+        """Whether an optional remote LLM provider is configured."""
+        return self.llm_provider is not None
 
 
 CONFIG = AppConfig()

@@ -108,6 +108,8 @@ def test_write_requests_are_refused_without_sql_execution() -> None:
 
 def test_groq_mode_uses_planning_repair_and_grounded_synthesis(monkeypatch: pytest.MonkeyPatch) -> None:
     """Exercise the LLM path without making a network request or using a real key."""
+    monkeypatch.delenv("XAI_API_KEY", raising=False)
+    monkeypatch.delenv("GROK_API_KEY", raising=False)
     monkeypatch.setenv("GROQ_API_KEY", "gsk_test_key_for_unit_tests")
     agent = AutonomousUniversityAgent()
     calls: list[str] = []
@@ -165,6 +167,50 @@ def test_groq_mode_uses_planning_repair_and_grounded_synthesis(monkeypatch: pyte
     assert result.mode == "Groq LLM (unit-test-model)"
     assert result.answer == "Unit-test grounded synthesis."
     assert calls == ["plan", "repair", "synthesize"]
+
+
+def test_grok_answers_general_questions_without_database_sql(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Grok is available for general questions but never presents them as DB evidence."""
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    monkeypatch.setenv("XAI_API_KEY", "xai_test_key_for_unit_tests")
+    agent = AutonomousUniversityAgent()
+    calls: list[str] = []
+
+    def plan_query(*_args, **_kwargs) -> LLMQueryPlan:
+        calls.append("plan")
+        return LLMQueryPlan(
+            needs_clarification=False,
+            clarification_question="",
+            is_supported=False,
+            unsupported_reason="Not a university database question.",
+            interpretation="Out-of-domain request.",
+            required_tables=(),
+            required_columns=(),
+            requires_joins=False,
+            requires_aggregation=False,
+            execution_plan=(),
+            sql_query="",
+            expected_result="",
+            recommended_chart="table",
+            model_used="grok-unit-test",
+        )
+
+    def answer_general_question(question: str) -> str:
+        calls.append("general")
+        assert question == "Explain binary search simply."
+        return "Binary search repeatedly halves a sorted search range."
+
+    monkeypatch.setattr(agent.llm_service, "plan_query", plan_query)
+    monkeypatch.setattr(agent.llm_service, "answer_general_question", answer_general_question)
+
+    result = agent.run("Explain binary search simply.", context_manager=ContextManager())
+
+    assert result.status == "general"
+    assert result.mode == "Grok (xAI) (grok-unit-test)"
+    assert result.generated_sql == ""
+    assert result.row_count == 0
+    assert "not sourced from the university database" in result.answer
+    assert calls == ["plan", "general"]
 
 
 def test_database_unchanged_after_agent_runs() -> None:

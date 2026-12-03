@@ -36,7 +36,12 @@ def render_agent_monitor() -> None:
     m2.metric("Execution Time", f"{run.execution_ms:.2f} ms")
     m3.metric("Total Pipeline", f"{run.total_duration_ms:.0f} ms")
     m4.metric("Records Retrieved", f"{run.row_count}")
-    m5.metric("Engine Mode", "Groq LLM" if run.mode.startswith("Groq") else "Fallback")
+    provider_label = (
+        "Grok (xAI)"
+        if run.mode.startswith("Grok")
+        else ("Groq LLM" if run.mode.startswith("Groq") else "Fallback")
+    )
+    m5.metric("Engine Mode", provider_label)
 
     st.markdown("<div style='height: 10px;'></div>", unsafe_allow_html=True)
 
