@@ -24,11 +24,18 @@ EXAMPLE_QUESTIONS = [
 
 def _render_result_card(res: AgentRunResult, msg_index: int) -> None:
     """Render AI response, SQL preview, visualization, and tabular results."""
+    if res.status == "general":
+        agent_label = "Grok · General assistant"
+    elif res.mode.startswith("Grok"):
+        agent_label = "Grok · University data agent"
+    else:
+        agent_label = "University data agent"
+
     status_badge = {
-        "completed": ("VERIFIED", "#38D399"),
-        "general": ("GROK ANSWER", "#A78BFA"),
-        "clarification": ("CLARIFICATION", "#FBBF24"),
-        "unsupported": ("OUT OF SCOPE", "#F472B6"),
+        "completed": ("DATABASE ANSWER", "#38D399"),
+        "general": ("GENERAL ANSWER", "#A78BFA"),
+        "clarification": ("NEEDS DETAIL", "#FBBF24"),
+        "unsupported": ("NOT SUPPORTED", "#F472B6"),
         "error": ("ERROR", "#F87171"),
     }.get(res.status, ("INFO", "#42B8FF"))
 
@@ -36,7 +43,7 @@ def _render_result_card(res: AgentRunResult, msg_index: int) -> None:
         f"""
         <div class="au-chat-ai">
             <div class="au-chat-meta">
-                <span><strong>Autonomous Intelligence Agent</strong> • {html.escape(res.mode)}</span>
+                <span><strong>{html.escape(agent_label)}</strong></span>
                 <span class="au-pill" style="border-color: {status_badge[1]}; color: {status_badge[1]};">{status_badge[0]} • {res.total_duration_ms:.0f} ms</span>
             </div>
         </div>
@@ -70,12 +77,27 @@ def _render_result_card(res: AgentRunResult, msg_index: int) -> None:
 
 def render_chat_interface(db_ok: bool, compact: bool = False) -> None:
     """Render the natural-language workspace, optionally inside the floating popover."""
-    if not compact:
+    if compact:
+        provider_text = (
+            f"General questions use {CONFIG.llm_provider}."
+            if CONFIG.llm_provider
+            else "Add XAI_API_KEY for Grok or GROQ_API_KEY for general questions."
+        )
+        st.markdown(
+            f"""
+            <div class="au-ai-panel-intro">
+                <div class="au-ai-panel-title">Ask AI anything</div>
+                <div class="au-ai-panel-copy">University questions use verified, read-only database records. {html.escape(provider_text)}</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+    else:
         st.markdown(
             """
             <div class="au-section-header">
                 <h2>AI Intelligence Workspace</h2>
-                <p>Ask anything. University questions use the read-only database agent; other questions are answered by Grok when configured.</p>
+                <p>Ask anything. University questions use verified, read-only database records; general questions use Grok or Groq when configured.</p>
             </div>
             """,
             unsafe_allow_html=True,
@@ -84,6 +106,17 @@ def render_chat_interface(db_ok: bool, compact: bool = False) -> None:
     if not db_ok:
         st.error("Database connection unavailable. Cannot run AI queries.")
         return
+
+    if not st.session_state.chat_history:
+        st.markdown(
+            """
+            <div class="au-ai-empty-state">
+                <strong>Start with a question</strong>
+                <div>Try a university question, a follow-up such as “Which of them belong to MCA?”, or a general question when Grok or Groq is enabled.</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
 
     # Quick example suggestions
     with st.expander("Example Questions", expanded=False):
@@ -102,7 +135,7 @@ def render_chat_interface(db_ok: bool, compact: bool = False) -> None:
                 "Follow-up tip: try *'Which of them belong to MCA?'* or *'How many of them have pending fees?'*"
             )
     with ctrl_col2:
-        if st.button("Clear Conversation", use_container_width=True):
+        if st.button("Clear chat", use_container_width=True):
             st.session_state.chat_history = []
             st.session_state.context_manager.clear()
             st.rerun()
@@ -124,14 +157,12 @@ def render_chat_interface(db_ok: bool, compact: bool = False) -> None:
     # Query input form
     with st.form("ai_query_form", clear_on_submit=True):
         user_question = st.text_area(
-            "Ask Alliance University Intelligence",
-            placeholder="e.g., Find students who have low attendance and low academic performance, or follow up on the previous answer...",
-            height=95,
-            label_visibility="collapsed",
+            "Your question",
+            placeholder="Ask about students, fees, attendance, courses, or anything else…",
+            height=82 if compact else 95,
+            label_visibility="visible",
         )
-        btn_col1, btn_col2 = st.columns([5, 1])
-        with btn_col2:
-            submitted = st.form_submit_button("Send Query", type="primary", use_container_width=True)
+        submitted = st.form_submit_button("Ask AI", type="primary", use_container_width=True)
 
     prompt_to_run = None
     if submitted and user_question.strip():
@@ -177,8 +208,12 @@ def render_chat_interface(db_ok: bool, compact: bool = False) -> None:
                     state="complete",
                     expanded=False,
                 )
-            elif result.status in {"clarification", "unsupported", "general"}:
-                status_box.update(label="Agent completed with clarification/scope notice", state="complete", expanded=False)
+            elif result.status == "general":
+                status_box.update(label="Grok answer ready", state="complete", expanded=False)
+            elif result.status == "clarification":
+                status_box.update(label="A little more detail is needed", state="complete", expanded=False)
+            elif result.status == "unsupported":
+                status_box.update(label="That request is outside the supported data scope", state="complete", expanded=False)
             else:
                 status_box.update(label="Agent execution encountered an error", state="error", expanded=True)
 

@@ -369,6 +369,39 @@ def _inject_custom_css(campus_b64: str) -> None:
             box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4);
             font-weight: 800;
         }}
+        div[data-testid="stPopoverBody"] {{
+            width: min(540px, calc(100vw - 2rem));
+            max-height: min(78vh, 760px);
+            overflow-y: auto;
+        }}
+        .au-ai-panel-intro {{
+            padding: 0.15rem 0 0.75rem;
+        }}
+        .au-ai-panel-title {{
+            color: #F5F7FA;
+            font-size: 1.2rem;
+            font-weight: 800;
+        }}
+        .au-ai-panel-copy {{
+            color: #A7B4C7;
+            font-size: 0.82rem;
+            line-height: 1.45;
+            margin-top: 0.2rem;
+        }}
+        .au-ai-empty-state {{
+            border: 1px solid rgba(66, 184, 255, 0.2);
+            border-radius: 12px;
+            background: rgba(18, 33, 54, 0.58);
+            color: #A7B4C7;
+            line-height: 1.45;
+            margin: 0.35rem 0 0.9rem;
+            padding: 0.7rem 0.8rem;
+        }}
+        .au-ai-empty-state strong {{
+            color: #F5F7FA;
+            display: block;
+            margin-bottom: 0.2rem;
+        }}
         </style>
         """,
         unsafe_allow_html=True,
@@ -446,7 +479,7 @@ def main() -> None:
     # Route to selected workspace section
     if selected_nav == "Dashboard":
         render_dashboard(db_ok)
-    if selected_nav == "Agent Activity":
+    elif selected_nav == "Agent Activity":
         render_agent_monitor()
     elif selected_nav == "Database Explorer":
         render_database_explorer(snapshot)
