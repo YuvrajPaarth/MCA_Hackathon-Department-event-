@@ -657,6 +657,51 @@ def _inject_custom_css(campus_b64: str) -> None:
             color: #35536D;
             font-size: 0.82rem;
         }}
+        .au-chat-mode {{
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 0.4rem;
+            margin: 0.15rem 0 0.8rem;
+            padding: 0.55rem 0.7rem;
+            border: 1px solid rgba(42, 127, 184, 0.2);
+            border-radius: 10px;
+            background: rgba(239, 247, 253, 0.7);
+            color: #5F7185;
+            font-size: 0.78rem;
+            line-height: 1.35;
+        }}
+        .au-chat-mode strong {{
+            color: #1F3552;
+        }}
+        .au-chat-mode-dot {{
+            width: 0.48rem;
+            height: 0.48rem;
+            border-radius: 50%;
+            background: #2B9A6A;
+            box-shadow: 0 0 0 3px rgba(43, 154, 106, 0.14);
+        }}
+        .au-chat-quick-label {{
+            margin: 0.25rem 0 0.35rem;
+            color: #5F7185;
+            font-size: 0.76rem;
+            font-weight: 800;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+        }}
+        .au-chat-context {{
+            margin: 0.35rem 0;
+            padding: 0.55rem 0.7rem;
+            border-left: 3px solid #B58522;
+            border-radius: 8px;
+            background: rgba(255, 248, 226, 0.72);
+            color: #5F7185;
+            font-size: 0.78rem;
+            line-height: 1.4;
+        }}
+        .au-chat-context strong {{
+            color: #7A5B18;
+        }}
         </style>
         """,
         unsafe_allow_html=True,

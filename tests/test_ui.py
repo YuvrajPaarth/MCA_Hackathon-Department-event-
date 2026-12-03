@@ -25,10 +25,14 @@ def test_streamlit_app_all_sections_render_without_exceptions() -> None:
     assert not at.exception, f"Dashboard raised exception: {at.exception}"
 
     # The chatbot is available from the floating top-level AI popover.
+    quick_btns = [b for b in at.button if b.key and b.key.startswith("quick_q_")]
+    assert len(quick_btns) == 4
+    quick_btns[0].click().run()
+    assert not at.exception, f"Quick prompt execution raised exception: {at.exception}"
     ex_btns = [b for b in at.button if b.key and b.key.startswith("ex_q_")]
-    assert len(ex_btns) == 10
+    assert len({b.key for b in ex_btns}) == 10
     assert at.text_area[0].label == "Your question"
-    ex_btns[2].click().run()  # "Show students whose attendance is below 75%."
+    next(b for b in ex_btns if b.key == "ex_q_2").click().run()  # "Show students whose attendance is below 75%."
     assert not at.exception, f"Example query execution raised exception: {at.exception}"
     assert len(at.session_state["query_history"]) >= 1
 

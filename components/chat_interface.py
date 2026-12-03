@@ -21,6 +21,18 @@ EXAMPLE_QUESTIONS = [
     "Which faculty members handle the courses in the MCA department?",
 ]
 
+QUICK_PROMPTS = [
+    ("📊 Attendance", "Show students whose attendance is below 75%."),
+    ("💳 Fees", "Which students have outstanding fee balances?"),
+    ("📚 Courses", "Which courses have the highest average examination marks?"),
+    ("🔎 Compare", "Compare student performance across departments."),
+]
+
+
+def _queue_prompt(prompt: str) -> None:
+    """Queue a starter prompt for the same render cycle."""
+    st.session_state.pending_prompt = prompt
+
 
 def _render_result_card(res: AgentRunResult, msg_index: int) -> None:
     """Render AI response, SQL preview, visualization, and tabular results."""
@@ -50,7 +62,12 @@ def _render_result_card(res: AgentRunResult, msg_index: int) -> None:
         """,
         unsafe_allow_html=True,
     )
-    st.markdown(res.answer)
+    with st.container(border=True):
+        st.markdown(res.answer)
+
+    if res.status == "completed" and res.tables_accessed:
+        table_list = ", ".join(res.tables_accessed)
+        st.caption(f"Grounded in {len(res.tables_accessed)} database table(s): {table_list}")
 
     if res.generated_sql:
         with st.expander(
@@ -107,6 +124,23 @@ def render_chat_interface(db_ok: bool, compact: bool = False) -> None:
         st.error("Database connection unavailable. Cannot run AI queries.")
         return
 
+    provider_label = CONFIG.llm_provider or "Local database engine"
+    provider_hint = (
+        "General questions are enabled."
+        if CONFIG.llm_provider
+        else "University data questions are ready; add a Grok or Groq key for general questions."
+    )
+    st.markdown(
+        f"""
+        <div class="au-chat-mode">
+            <span class="au-chat-mode-dot"></span>
+            <strong>{html.escape(provider_label)}</strong>
+            <span>{html.escape(provider_hint)}</span>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
     if not st.session_state.chat_history:
         st.markdown(
             """
@@ -118,24 +152,30 @@ def render_chat_interface(db_ok: bool, compact: bool = False) -> None:
             unsafe_allow_html=True,
         )
 
+    st.markdown('<div class="au-chat-quick-label">Start with a topic</div>', unsafe_allow_html=True)
+    quick_cols = st.columns(2)
+    for idx, (label, prompt) in enumerate(QUICK_PROMPTS):
+        if quick_cols[idx % 2].button(label, key=f"quick_q_{idx}", use_container_width=True):
+            _queue_prompt(prompt)
+
     # Quick example suggestions
     with st.expander("Example Questions", expanded=False):
         cols = st.columns(2)
         for idx, example in enumerate(EXAMPLE_QUESTIONS):
             col = cols[idx % 2]
             if col.button(example, key=f"ex_q_{idx}", use_container_width=True):
-                st.session_state.pending_prompt = example
+                _queue_prompt(example)
 
     # Controls bar
     ctrl_col1, ctrl_col2 = st.columns([4, 1])
     with ctrl_col1:
         if st.session_state.context_manager.last_turn is not None:
-            st.caption(
-                f"Context Memory Active ({len(st.session_state.context_manager.turns)} turn(s)) — "
-                "Follow-up tip: try *'Which of them belong to MCA?'* or *'How many of them have pending fees?'*"
+            st.markdown(
+                f'<div class="au-chat-context"><strong>Context active</strong> · {len(st.session_state.context_manager.turns)} turn(s) · Follow up with “Which of them belong to MCA?”</div>',
+                unsafe_allow_html=True,
             )
     with ctrl_col2:
-        if st.button("Clear chat", use_container_width=True):
+        if st.button("New chat", use_container_width=True):
             st.session_state.chat_history = []
             st.session_state.context_manager.clear()
             st.rerun()
