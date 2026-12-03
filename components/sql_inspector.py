@@ -21,9 +21,9 @@ def _copy_button(sql_text: str, button_id: str) -> None:
                 setTimeout(() => b.innerText = "Copy SQL", 1800);
             }});
         ' style="
-            background: linear-gradient(135deg, #173054, #0F223D);
-            color: #D8B66A;
-            border: 1px solid rgba(216, 182, 106, 0.55);
+            background: linear-gradient(135deg, #2679AE, #42A5D9);
+            color: #FFFFFF;
+            border: 1px solid rgba(181, 133, 34, 0.55);
             border-radius: 8px;
             padding: 8px 16px;
             font-family: Inter, Segoe UI, sans-serif;

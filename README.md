@@ -26,6 +26,10 @@ For every question, the agent inspects schema/context, plans, generates SQL, val
 
 No dashboard metric, answer value, chart, or table is a mock result: each comes from an executed database query. The database file is never modified.
 
+## How staff refresh the data
+
+The app is intentionally a read-only intelligence layer, so teachers and staff do not edit records from the dashboard or chatbot. The university SIS/ERP remains the system of record. An authorized data owner should export a refreshed SQLite database (with the same six required tables), validate it offline, back up the current file, and then either replace the local `university_intelligence.db` while Streamlit is stopped or set `DB_PATH=/absolute/path/to/approved.db` in `.env`. Restart Streamlit after the refresh; all metrics, charts, tables, and AI answers then use the new file. A production deployment can automate this approved export-and-restart process without granting the AI write access.
+
 ## Setup
 
 ### macOS

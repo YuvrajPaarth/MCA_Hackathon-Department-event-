@@ -1,4 +1,4 @@
-"""Plotly visualization builder with consistent Alliance dark-navy & gold styling."""
+"""Plotly visualization builder with consistent Alliance light-glass styling."""
 
 from __future__ import annotations
 
@@ -17,39 +17,39 @@ PALETTE = [
 
 
 def apply_alliance_theme(fig: go.Figure, title: str = "", height: int = 340) -> go.Figure:
-    """Apply cohesive dark glassmorphism theme to any Plotly figure."""
+    """Apply cohesive light translucent theme to any Plotly figure."""
     fig.update_layout(
         title=dict(
             text=title,
-            font=dict(size=15, color="#F5F7FA", family="Inter, Segoe UI, sans-serif"),
+            font=dict(size=15, color="#1F3552", family="Inter, Segoe UI, sans-serif"),
             x=0.02,
             xanchor="left",
         )
         if title
         else None,
-        paper_bgcolor="rgba(16, 28, 48, 0.0)",
-        plot_bgcolor="rgba(16, 28, 48, 0.35)",
-        font=dict(color="#E2E8F0", family="Inter, Segoe UI, sans-serif", size=12),
+        paper_bgcolor="rgba(255, 255, 255, 0.0)",
+        plot_bgcolor="rgba(255, 255, 255, 0.28)",
+        font=dict(color="#35536D", family="Inter, Segoe UI, sans-serif", size=12),
         colorway=PALETTE,
         height=height,
         margin=dict(l=24, r=20, t=48 if title else 24, b=28),
         legend=dict(
-            bgcolor="rgba(8, 17, 31, 0.55)",
-            bordercolor="rgba(216, 182, 106, 0.25)",
+            bgcolor="rgba(255, 255, 255, 0.72)",
+            bordercolor="rgba(181, 133, 34, 0.3)",
             borderwidth=1,
-            font=dict(color="#E2E8F0", size=11),
+            font=dict(color="#35536D", size=11),
         ),
         xaxis=dict(
-            gridcolor="rgba(167, 180, 199, 0.12)",
-            zerolinecolor="rgba(167, 180, 199, 0.18)",
-            tickfont=dict(color="#CBD5E1"),
-            title_font=dict(color="#A7B4C7"),
+            gridcolor="rgba(68, 107, 139, 0.14)",
+            zerolinecolor="rgba(68, 107, 139, 0.2)",
+            tickfont=dict(color="#5F7185"),
+            title_font=dict(color="#5F7185"),
         ),
         yaxis=dict(
-            gridcolor="rgba(167, 180, 199, 0.12)",
-            zerolinecolor="rgba(167, 180, 199, 0.18)",
-            tickfont=dict(color="#CBD5E1"),
-            title_font=dict(color="#A7B4C7"),
+            gridcolor="rgba(68, 107, 139, 0.14)",
+            zerolinecolor="rgba(68, 107, 139, 0.2)",
+            tickfont=dict(color="#5F7185"),
+            title_font=dict(color="#5F7185"),
         ),
     )
     return fig
@@ -99,7 +99,7 @@ def make_donut_chart(
     fig.update_traces(
         textposition="inside",
         textinfo="percent+label",
-        marker=dict(line=dict(color="#08111F", width=2)),
+        marker=dict(line=dict(color="#FFFFFF", width=2)),
     )
     return apply_alliance_theme(fig, title=title, height=height)
 
@@ -140,7 +140,7 @@ def make_scatter_chart(
         color_discrete_sequence=PALETTE,
         opacity=0.86,
     )
-    fig.update_traces(marker=dict(size=9, line=dict(width=0.8, color="#08111F")))
+    fig.update_traces(marker=dict(size=9, line=dict(width=0.8, color="#FFFFFF")))
     return apply_alliance_theme(fig, title=title, height=height)
 
 

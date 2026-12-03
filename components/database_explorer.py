@@ -21,6 +21,26 @@ def render_database_explorer(snapshot: DatabaseSchemaSnapshot | None) -> None:
         """,
         unsafe_allow_html=True,
     )
+    st.caption("Data changes are made in the university SIS/ERP; this app reads approved exports only.")
+
+    with st.expander("How teachers and staff update data", expanded=False):
+        st.markdown(
+            """
+            This intelligence app deliberately never edits the live SQLite file. That keeps AI questions, charts,
+            and dashboards safe and auditable. Data owners update the source system or an offline database copy,
+            then publish a validated replacement for this app to read.
+
+            **Safe refresh workflow**
+
+            1. Update records in the university SIS/ERP or prepare a new SQLite export with the same six required tables.
+            2. Validate the export offline and keep a backup of the current database file.
+            3. Stop Streamlit, then either replace `university_intelligence.db` or point `.env` to the approved file with `DB_PATH=/absolute/path/to/new.db`.
+            4. Restart Streamlit. Every KPI, chart, table, and AI answer will be recomputed from the refreshed file.
+
+            There is intentionally no edit, delete, or SQL-write button here. For a campus deployment, the SIS/ERP
+            remains the system of record and this app runs as the read-only intelligence layer over its approved exports.
+            """
+        )
 
     if snapshot is None or not snapshot.tables:
         st.error("Schema snapshot unavailable. Verify SQLite database connection.")

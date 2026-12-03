@@ -47,11 +47,11 @@ def _load_image_b64(path_str: str) -> str:
 
 def _inject_custom_css(campus_b64: str) -> None:
     bg_layer = (
-        f'background-image: linear-gradient(135deg, rgba(6, 13, 25, 0.88) 0%, rgba(11, 23, 44, 0.82) 50%, rgba(6, 13, 25, 0.91) 100%), '
+        f'background-image: linear-gradient(135deg, rgba(248, 251, 255, 0.88) 0%, rgba(233, 242, 250, 0.78) 50%, rgba(248, 251, 255, 0.91) 100%), '
         f'url("data:image/webp;base64,{campus_b64}"); '
         "background-size: cover; background-position: center; background-attachment: fixed;"
         if campus_b64
-        else "background: radial-gradient(circle at top right, #132542, #08111F 65%);"
+        else "background: radial-gradient(circle at top right, #F8FBFF, #EAF2F8 65%);"
     )
 
     st.markdown(
@@ -401,6 +401,114 @@ def _inject_custom_css(campus_b64: str) -> None:
             color: #F5F7FA;
             display: block;
             margin-bottom: 0.2rem;
+        }}
+
+        /* Light translucent glass theme. */
+        .stApp {{
+            color: #1F3552;
+        }}
+        section[data-testid="stSidebar"] {{
+            background: linear-gradient(180deg, rgba(255, 255, 255, 0.82), rgba(235, 244, 251, 0.74));
+            border-right-color: rgba(39, 91, 132, 0.18);
+            backdrop-filter: blur(18px);
+        }}
+        .au-hero {{
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.76), rgba(241, 248, 253, 0.62));
+            border-color: rgba(181, 133, 34, 0.35);
+            box-shadow: 0 14px 36px rgba(54, 84, 111, 0.16);
+        }}
+        .au-title, .au-section-header h2, .au-kpi-value, .au-trace-header, .au-chat-user, .au-chat-ai {{
+            color: #1F3552;
+        }}
+        .au-subtitle, .au-section-header p, .au-kpi-label, .au-chat-meta, .au-panel-copy, .au-trace-detail {{
+            color: #5F7185;
+        }}
+        .au-tagline, .au-panel-title {{
+            color: #8A671D;
+        }}
+        .au-status-pill {{
+            background: rgba(255, 255, 255, 0.6);
+            color: #31516D;
+            border-color: rgba(42, 127, 184, 0.28);
+        }}
+        .au-kpi-card, .au-glass-panel, .au-chat-ai {{
+            background: rgba(255, 255, 255, 0.68);
+            border-color: rgba(68, 107, 139, 0.2);
+            box-shadow: 0 10px 26px rgba(54, 84, 111, 0.12);
+        }}
+        .au-kpi-sub {{
+            color: #718296;
+        }}
+        .au-trace-row {{
+            background: rgba(247, 251, 254, 0.64);
+            border-color: rgba(68, 107, 139, 0.16);
+        }}
+        .au-pill {{
+            background: rgba(255, 255, 255, 0.7);
+        }}
+        .au-chat-user {{
+            background: linear-gradient(135deg, rgba(218, 237, 252, 0.88), rgba(239, 247, 253, 0.82));
+            border-color: rgba(42, 127, 184, 0.28);
+        }}
+        .au-divider {{
+            border-top-color: rgba(68, 107, 139, 0.16);
+        }}
+        .stButton > button {{
+            background: rgba(255, 255, 255, 0.72);
+            color: #1F3552;
+            border-color: rgba(42, 127, 184, 0.28);
+        }}
+        .stButton > button:hover {{
+            border-color: #B58522;
+            color: #7A5B18;
+        }}
+        .stButton > button[kind="primary"] {{
+            background: linear-gradient(135deg, #2679AE, #42A5D9);
+            color: #FFFFFF;
+        }}
+        div[data-testid="stRadio"] label {{
+            background: rgba(255, 255, 255, 0.62);
+            border-color: rgba(68, 107, 139, 0.2);
+            color: #1F3552;
+        }}
+        div[data-testid="stRadio"] label p,
+        div[data-testid="stRadio"] label span {{
+            color: #1F3552 !important;
+        }}
+        div[data-testid="stRadio"] label:has(input:checked) {{
+            background: rgba(181, 133, 34, 0.14);
+            border-color: rgba(181, 133, 34, 0.62);
+        }}
+        div[data-testid="stPopover"] > button {{
+            background: linear-gradient(135deg, #2679AE, #42A5D9);
+            color: #FFFFFF;
+            border-color: rgba(181, 133, 34, 0.7);
+            box-shadow: 0 10px 28px rgba(54, 84, 111, 0.2);
+        }}
+        div[data-testid="stPopoverBody"] {{
+            background: rgba(255, 255, 255, 0.9);
+            border: 1px solid rgba(68, 107, 139, 0.2);
+            box-shadow: 0 18px 42px rgba(54, 84, 111, 0.18);
+        }}
+        .au-ai-panel-title, .au-ai-empty-state strong {{
+            color: #1F3552;
+        }}
+        .au-ai-panel-copy, .au-ai-empty-state {{
+            color: #5F7185;
+        }}
+        .au-ai-empty-state {{
+            background: rgba(239, 247, 253, 0.72);
+            border-color: rgba(42, 127, 184, 0.2);
+        }}
+        .stTextInput input, .stTextArea textarea, .stNumberInput input,
+        div[data-baseweb="select"] > div {{
+            background: rgba(255, 255, 255, 0.78) !important;
+            color: #1F3552 !important;
+            border-color: rgba(68, 107, 139, 0.24) !important;
+        }}
+        .stTextInput label, .stTextArea label, .stNumberInput label,
+        div[data-baseweb="select"] label {{
+            color: #35536D !important;
         }}
         </style>
         """,
