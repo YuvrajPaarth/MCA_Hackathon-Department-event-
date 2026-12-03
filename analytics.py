@@ -18,6 +18,8 @@ class DashboardKPIs:
     total_courses: int | None
     total_enrollments: int | None
     total_assessments: int | None
+    department_count: int | None
+    academic_years: tuple[str, ...]
     avg_attendance_pct: float | None
     outstanding_fee_balance: float | None
     total_fees_billed: float | None
@@ -35,7 +37,11 @@ def get_dashboard_kpis() -> DashboardKPIs:
                 (SELECT COUNT(*) FROM courses) AS total_courses,
                 (SELECT COUNT(*) FROM enrollments) AS total_enrollments,
                 (SELECT COUNT(*) FROM assessments) AS total_assessments
+                , (SELECT COUNT(DISTINCT department) FROM students) AS department_count
             """
+        )
+        academic_years_df = execute_internal_read(
+            "SELECT DISTINCT academic_year FROM enrollments ORDER BY academic_year"
         )
         att_df = execute_internal_read(
             """
@@ -62,6 +68,8 @@ def get_dashboard_kpis() -> DashboardKPIs:
             total_courses=int(row_c["total_courses"]),
             total_enrollments=int(row_c["total_enrollments"]),
             total_assessments=int(row_c["total_assessments"]),
+            department_count=int(row_c["department_count"]),
+            academic_years=tuple(str(year) for year in academic_years_df["academic_year"].tolist()),
             avg_attendance_pct=float(row_a["avg_att_pct"]) if pd.notna(row_a["avg_att_pct"]) else None,
             outstanding_fee_balance=float(row_f["outstanding_balance"]) if pd.notna(row_f["outstanding_balance"]) else None,
             total_fees_billed=float(row_f["total_fees_billed"]) if pd.notna(row_f["total_fees_billed"]) else None,
@@ -73,6 +81,8 @@ def get_dashboard_kpis() -> DashboardKPIs:
             total_courses=None,
             total_enrollments=None,
             total_assessments=None,
+            department_count=None,
+            academic_years=(),
             avg_attendance_pct=None,
             outstanding_fee_balance=None,
             total_fees_billed=None,

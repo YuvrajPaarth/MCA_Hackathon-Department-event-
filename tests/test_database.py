@@ -17,7 +17,13 @@ from analytics import (
     get_fee_by_department,
 )
 from config import CONFIG
-from database import DatabaseError, execute_validated_sql, get_readonly_connection, verify_database_file
+from database import (
+    DatabaseError,
+    execute_internal_read,
+    execute_validated_sql,
+    get_readonly_connection,
+    verify_database_file,
+)
 from services.schema_service import inspect_database_schema
 
 
@@ -77,6 +83,8 @@ def test_dashboard_kpis_and_fee_calculations() -> None:
     assert kpis.total_courses == 9
     assert kpis.total_enrollments == 750
     assert kpis.total_assessments == 750
+    assert kpis.department_count == 3
+    assert kpis.academic_years == ("2026-27",)
     assert kpis.avg_attendance_pct is not None and 0.0 < kpis.avg_attendance_pct < 100.0
     assert kpis.total_fees_billed is not None and kpis.total_fees_collected is not None
     assert kpis.outstanding_fee_balance == pytest.approx(
@@ -91,6 +99,13 @@ def test_multi_table_joins_without_inflation() -> None:
     kpis = get_dashboard_kpis()
     assert float(dept_comp["total_fees"].sum()) == pytest.approx(kpis.total_fees_billed, abs=1.0)
     assert float(dept_comp["pending_balance"].sum()) == pytest.approx(kpis.outstanding_fee_balance, abs=1.0)
+
+
+def test_internal_reads_are_also_select_only() -> None:
+    before_hash = _sha256(CONFIG.db_path)
+    with pytest.raises(DatabaseError, match="read-only validator"):
+        execute_internal_read("DELETE FROM students WHERE student_id = 'U0001'")
+    assert _sha256(CONFIG.db_path) == before_hash
 
 
 def test_analytics_queries_execute_cleanly() -> None:

@@ -50,13 +50,23 @@ def render_dashboard(db_ok: bool) -> None:
     c1, c2, c3 = st.columns(3)
     with c1:
         val = f"{kpis.total_students:,}" if kpis.total_students is not None else "Unavailable"
-        st.markdown(_render_kpi_card("Total Students", val, "Registered across 3 departments", "#42B8FF"), unsafe_allow_html=True)
+        dept_subtitle = (
+            f"Registered across {kpis.department_count:,} department(s)"
+            if kpis.department_count is not None
+            else "Department count unavailable"
+        )
+        st.markdown(_render_kpi_card("Total Students", val, dept_subtitle, "#42B8FF"), unsafe_allow_html=True)
     with c2:
         val = f"{kpis.total_courses:,}" if kpis.total_courses is not None else "Unavailable"
         st.markdown(_render_kpi_card("Total Courses", val, "Active curriculum catalog", "#D8B66A"), unsafe_allow_html=True)
     with c3:
         val = f"{kpis.total_enrollments:,}" if kpis.total_enrollments is not None else "Unavailable"
-        st.markdown(_render_kpi_card("Total Enrollments", val, "Academic year 2026–27", "#38D399"), unsafe_allow_html=True)
+        academic_year_subtitle = (
+            f"Academic year(s): {', '.join(kpis.academic_years)}"
+            if kpis.academic_years
+            else "Academic year unavailable"
+        )
+        st.markdown(_render_kpi_card("Total Enrollments", val, academic_year_subtitle, "#38D399"), unsafe_allow_html=True)
 
     st.markdown("<div style='height: 12px;'></div>", unsafe_allow_html=True)
 

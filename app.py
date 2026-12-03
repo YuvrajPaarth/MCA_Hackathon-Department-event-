@@ -326,8 +326,17 @@ def _inject_custom_css(campus_b64: str) -> None:
         }}
 
         @media (max-width: 768px) {{
+            .block-container {{
+                padding: 0.9rem 0.75rem 1.6rem;
+            }}
             .au-hero {{ flex-direction: column; align-items: flex-start; }}
             .au-hero-right {{ align-items: flex-start; }}
+            .au-status-row {{ justify-content: flex-start; }}
+            .au-title {{ font-size: 1.18rem; letter-spacing: 0.02em; }}
+            .au-logo-frame {{ width: 52px; height: 52px; }}
+            .au-kpi-card {{ padding: 14px; }}
+            .au-kpi-value {{ font-size: 1.5rem; }}
+            [data-testid="stPlotlyChart"], [data-testid="stDataFrame"] {{ min-width: 0; }}
         }}
         </style>
         """,

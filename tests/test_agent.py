@@ -9,6 +9,7 @@ import pytest
 from agent import AutonomousUniversityAgent
 from config import CONFIG
 from services.context_manager import ContextManager
+from services.llm_service import LLMQueryPlan
 
 EXAMPLE_QUESTIONS = [
     "How many students are enrolled in each department?",
@@ -64,6 +65,106 @@ def test_unsupported_and_ambiguous_questions_handled_safely() -> None:
     r_ambiguous = agent.run("students", context_manager=ctx)
     assert r_ambiguous.status == "clarification"
     assert r_ambiguous.generated_sql == ""
+
+
+def test_cross_domain_filters_are_all_applied() -> None:
+    agent = AutonomousUniversityAgent()
+    result = agent.run(
+        "List students with attendance below 70% and pending fees.",
+        context_manager=ContextManager(),
+    )
+
+    assert result.status == "completed", result.error_message
+    assert {"attendance", "fee_payments"}.issubset(result.tables_accessed)
+    assert "attendance_pct" in result.dataframe.columns
+    assert "pending_balance" in result.dataframe.columns
+    assert (result.dataframe["attendance_pct"] < 70.0).all()
+    assert (result.dataframe["pending_balance"] > 0).all()
+
+
+def test_admission_cohort_question_and_followup_use_result_context() -> None:
+    agent = AutonomousUniversityAgent()
+    context = ContextManager()
+
+    cohort_count = agent.run("How many students joined in 2024?", context_manager=context)
+    assert cohort_count.status == "completed"
+    assert list(cohort_count.dataframe.columns) == ["admission_year", "student_count"]
+    assert int(cohort_count.dataframe.iloc[0]["admission_year"]) == 2024
+
+    cohort_students = agent.run("What about those students?", context_manager=context)
+    assert cohort_students.status == "completed"
+    assert not cohort_students.dataframe.empty
+    assert set(cohort_students.dataframe["admission_year"].unique()) == {2024}
+
+
+def test_write_requests_are_refused_without_sql_execution() -> None:
+    agent = AutonomousUniversityAgent()
+    result = agent.run("Delete all students", context_manager=ContextManager())
+
+    assert result.status == "unsupported"
+    assert result.generated_sql == ""
+    assert "read-only" in result.answer.lower()
+
+
+def test_groq_mode_uses_planning_repair_and_grounded_synthesis(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Exercise the LLM path without making a network request or using a real key."""
+    monkeypatch.setenv("GROQ_API_KEY", "gsk_test_key_for_unit_tests")
+    agent = AutonomousUniversityAgent()
+    calls: list[str] = []
+
+    def plan_query(*_args, **_kwargs) -> LLMQueryPlan:
+        calls.append("plan")
+        # Valid SELECT syntax but an invalid column: this verifies the safe repair path.
+        return LLMQueryPlan(
+            needs_clarification=False,
+            clarification_question="",
+            is_supported=True,
+            unsupported_reason="",
+            interpretation="Count the supplied student records.",
+            required_tables=("students",),
+            required_columns=("students.student_id",),
+            requires_joins=False,
+            requires_aggregation=True,
+            execution_plan=("Count student rows",),
+            sql_query="SELECT missing_column FROM students",
+            expected_result="A student count.",
+            recommended_chart="metric",
+            model_used="unit-test-model",
+        )
+
+    def repair_sql(*_args, **_kwargs) -> LLMQueryPlan:
+        calls.append("repair")
+        return LLMQueryPlan(
+            needs_clarification=False,
+            clarification_question="",
+            is_supported=True,
+            unsupported_reason="",
+            interpretation="Count the supplied student records.",
+            required_tables=("students",),
+            required_columns=("students.student_id",),
+            requires_joins=False,
+            requires_aggregation=True,
+            execution_plan=("Count student rows",),
+            sql_query="SELECT COUNT(*) AS student_count FROM students",
+            expected_result="A student count.",
+            recommended_chart="metric",
+            model_used="unit-test-model",
+        )
+
+    def synthesize_answer(*_args, **_kwargs) -> str:
+        calls.append("synthesize")
+        return "Unit-test grounded synthesis."
+
+    monkeypatch.setattr(agent.llm_service, "plan_query", plan_query)
+    monkeypatch.setattr(agent.llm_service, "repair_sql", repair_sql)
+    monkeypatch.setattr(agent.llm_service, "synthesize_answer", synthesize_answer)
+
+    result = agent.run("How many students are registered?", context_manager=ContextManager())
+
+    assert result.status == "completed", result.error_message
+    assert result.mode == "Groq LLM (unit-test-model)"
+    assert result.answer == "Unit-test grounded synthesis."
+    assert calls == ["plan", "repair", "synthesize"]
 
 
 def test_database_unchanged_after_agent_runs() -> None:

@@ -151,11 +151,15 @@ def execute_internal_read(
     params: tuple[Any, ...] = (),
     db_path: Path | None = None,
 ) -> pd.DataFrame:
-    """Execute trusted internal parameterized read queries for dashboard/explorer."""
+    """Execute a parameterized, allowlisted SELECT used by the dashboard or explorer."""
+    validation = validate_sql(sql, allowed_tables=CONFIG.allowed_tables)
+    if not validation.is_valid:
+        raise DatabaseError(f"Internal read blocked by the read-only validator: {validation.reason}")
+
     started = time.perf_counter()
     try:
         with get_readonly_connection(db_path=db_path) as conn:
-            cursor = conn.execute(sql, params)
+            cursor = conn.execute(validation.normalized_sql, params)
             columns = [desc[0] for desc in (cursor.description or [])]
             rows = cursor.fetchall()
             df = pd.DataFrame([dict(zip(columns, r)) for r in rows], columns=columns)

@@ -99,6 +99,16 @@ UNIVERSITY_DOMAIN_KEYWORDS = (
     "these",
 )
 
+WRITE_REQUEST_PATTERN = re.compile(
+    r"\b(?:delete|remove|drop|update|insert|add|change|modify|edit|create|replace|truncate|wipe|clear)\b",
+    flags=re.IGNORECASE,
+)
+
+
+def _is_write_attempt(question: str) -> bool:
+    """Recognize requests to change data before trying to plan a read query."""
+    return bool(WRITE_REQUEST_PATTERN.search(question))
+
 
 def _extract_department(question: str, snapshot: DatabaseSchemaSnapshot) -> str | None:
     q = question.lower()
@@ -121,6 +131,15 @@ def _extract_semester(question: str) -> int | None:
     return None
 
 
+def _extract_admission_year(question: str) -> int | None:
+    """Extract a requested student admission year without confusing it with course years."""
+    q = question.lower()
+    if not re.search(r"\b(?:joined|join|admitted|admission|cohort)\b", q):
+        return None
+    match = re.search(r"\b(20\d{2})\b", q)
+    return int(match.group(1)) if match else None
+
+
 def _extract_threshold(question: str, default_val: float) -> float:
     pct_match = re.search(r"(\d+(?:\.\d+)?)\s*%", question)
     if pct_match:
@@ -133,6 +152,40 @@ def _extract_threshold(question: str, default_val: float) -> float:
     if cmp_match:
         return float(cmp_match.group(1))
     return default_val
+
+
+def _extract_marks_threshold(question: str, default_val: float = 50.0) -> float:
+    """Extract a threshold that is explicitly attached to marks/performance wording."""
+    match = re.search(
+        r"(?:marks?|performance|exam(?:ination)?|scores?|grades?)\s*"
+        r"(?:is|are)?\s*(?:below|under|less than|above|over|greater than|>=|<=|<|>)\s*"
+        r"(\d+(?:\.\d+)?)",
+        question,
+        flags=re.IGNORECASE,
+    )
+    return float(match.group(1)) if match else default_val
+
+
+def _has_pending_fee_intent(question: str) -> bool:
+    q = question.lower()
+    return any(word in q for word in ("outstanding", "pending", "unpaid", "partial", "due", "owe"))
+
+
+def _has_performance_intent(question: str) -> bool:
+    q = question.lower()
+    return any(
+        word in q
+        for word in (
+            "performance",
+            "mark",
+            "exam",
+            "score",
+            "grade",
+            "at-risk",
+            "at risk",
+            "low academic",
+        )
+    )
 
 
 def _extract_limit(question: str, default_limit: int = 10) -> int:
@@ -260,6 +313,90 @@ def _handle_followup(
             recommended_chart="table",
         )
 
+    # Aggregate cohort results do not contain individual IDs, but their admission-year
+    # dimension is enough to resolve a subsequent "those students" follow-up safely.
+    if last_turn.admission_years:
+        if len(last_turn.admission_years) != 1:
+            return FallbackQueryPlan(
+                needs_clarification=True,
+                clarification_question=(
+                    "The previous result includes multiple admission years. Please name the "
+                    "cohort you want to explore (for example, students admitted in 2024)."
+                ),
+                is_supported=True,
+                unsupported_reason="",
+                interpretation="Follow-up cohort reference is ambiguous.",
+                required_tables=("students",),
+                required_columns=("students.admission_year",),
+                requires_joins=False,
+                requires_aggregation=False,
+                execution_plan=(),
+                sql_query="",
+                expected_result="",
+                recommended_chart="table",
+            )
+
+        admission_year = last_turn.admission_years[0]
+        conditions = [f"s.admission_year = {admission_year}"]
+        desc_parts = [f"students admitted in {admission_year} from the previous result"]
+        if dept:
+            conditions.append(f"s.department = '{dept}'")
+            desc_parts.append(f"department = {dept}")
+        if sem is not None:
+            conditions.append(f"s.semester = {sem}")
+            desc_parts.append(f"semester = {sem}")
+        if _has_pending_fee_intent(q):
+            conditions.append("(fp.total_fees - fp.amount_paid) > 0")
+            desc_parts.append("pending fee balance > 0")
+        elif "paid" in q:
+            conditions.append("fp.payment_status = 'Paid'")
+            desc_parts.append("payment_status = Paid")
+
+        where_clause = " AND ".join(conditions)
+        sql = (
+            "WITH att_summary AS ("
+            "  SELECT student_id, ROUND(100.0 * SUM(classes_attended) / NULLIF(SUM(total_classes), 0), 2) AS attendance_pct "
+            "  FROM attendance GROUP BY student_id"
+            "), mark_summary AS ("
+            "  SELECT student_id, ROUND(AVG(internal_marks + exam_marks), 2) AS avg_total_marks "
+            "  FROM assessments GROUP BY student_id"
+            ") "
+            "SELECT s.student_id, s.full_name, s.department, s.semester, s.admission_year, "
+            "a.attendance_pct, m.avg_total_marks, fp.total_fees, fp.amount_paid, "
+            "(fp.total_fees - fp.amount_paid) AS pending_balance, fp.payment_status "
+            "FROM students s "
+            "LEFT JOIN att_summary a ON s.student_id = a.student_id "
+            "LEFT JOIN mark_summary m ON s.student_id = m.student_id "
+            "LEFT JOIN fee_payments fp ON s.student_id = fp.student_id "
+            f"WHERE {where_clause} "
+            "ORDER BY s.student_id"
+        )
+        return FallbackQueryPlan(
+            needs_clarification=False,
+            clarification_question="",
+            is_supported=True,
+            unsupported_reason="",
+            interpretation=f"Explore {', '.join(desc_parts)}.",
+            required_tables=("students", "attendance", "assessments", "fee_payments"),
+            required_columns=(
+                "students.student_id",
+                "students.admission_year",
+                "attendance.classes_attended",
+                "assessments.exam_marks",
+                "fee_payments.amount_paid",
+            ),
+            requires_joins=True,
+            requires_aggregation=True,
+            execution_plan=(
+                "Carry the admission-year context forward from the previous result",
+                "Pre-aggregate attendance and marks per student via CTEs",
+                "Return matching student records with fee status",
+            ),
+            sql_query=sql,
+            expected_result="Student records from the prior admission cohort.",
+            recommended_chart="table",
+        )
+
     return None
 
 
@@ -284,6 +421,26 @@ def build_fallback_query_plan(
             requires_joins=False,
             requires_aggregation=False,
             execution_plan=(),
+            sql_query="",
+            expected_result="",
+            recommended_chart="table",
+        )
+
+    if _is_write_attempt(raw):
+        return FallbackQueryPlan(
+            needs_clarification=False,
+            clarification_question="",
+            is_supported=False,
+            unsupported_reason=(
+                "This assistant has strictly read-only access to the university database and "
+                "cannot create, edit, or delete records. I can only retrieve and analyse data."
+            ),
+            interpretation="Write request blocked by the read-only data-access policy.",
+            required_tables=(),
+            required_columns=(),
+            requires_joins=False,
+            requires_aggregation=False,
+            execution_plan=("Reject requested write operation",),
             sql_query="",
             expected_result="",
             recommended_chart="table",
@@ -342,6 +499,7 @@ def build_fallback_query_plan(
     dept = _extract_department(raw, snapshot)
     sem = _extract_semester(raw)
     student_id = _extract_student_id(raw)
+    admission_year = _extract_admission_year(raw)
 
     # 1. Specific student lookup by ID
     if student_id:
@@ -382,10 +540,148 @@ def build_fallback_query_plan(
             recommended_chart="table",
         )
 
+    # 1b. Admission cohort questions. The year filter is carried into the SQL instead
+    # of falling through to the broad department/enrollment fallback.
+    if admission_year is not None:
+        if "how many" in q or "count" in q or "number of" in q:
+            sql = (
+                "SELECT admission_year, COUNT(*) AS student_count "
+                "FROM students "
+                f"WHERE admission_year = {admission_year} "
+                "GROUP BY admission_year"
+            )
+            expected_result = "Student count for the requested admission cohort."
+            interpretation = f"Count students admitted in {admission_year}."
+            recommended_chart = "metric"
+            requires_aggregation = True
+        else:
+            dept_filter = f"AND department = '{dept}'" if dept else ""
+            sem_filter = f"AND semester = {sem}" if sem is not None else ""
+            sql = (
+                "SELECT student_id, full_name, department, semester, email, admission_year "
+                "FROM students "
+                f"WHERE admission_year = {admission_year} {dept_filter} {sem_filter} "
+                "ORDER BY student_id"
+            )
+            expected_result = "Student records for the requested admission cohort."
+            interpretation = f"List students admitted in {admission_year}."
+            recommended_chart = "table"
+            requires_aggregation = False
+        return FallbackQueryPlan(
+            needs_clarification=False,
+            clarification_question="",
+            is_supported=True,
+            unsupported_reason="",
+            interpretation=interpretation,
+            required_tables=("students",),
+            required_columns=("students.student_id", "students.admission_year", "students.department"),
+            requires_joins=False,
+            requires_aggregation=requires_aggregation,
+            execution_plan=(
+                "Filter the students table by the requested admission year",
+                "Aggregate the cohort count" if requires_aggregation else "Return matching student records",
+            ),
+            sql_query=sql,
+            expected_result=expected_result,
+            recommended_chart=recommended_chart,
+        )
+
+    # 1c. Cross-domain attendance and fee requests need both predicates in one
+    # query. This must run before the generic attendance branch below.
+    has_attendance_request = "attendance" in q or "classes attended" in q
+    has_fee_request = any(
+        word in q
+        for word in ("fee", "fees", "balance", "pending", "outstanding", "paid", "payment", "due")
+    )
+    if has_attendance_request and has_fee_request:
+        attendance_threshold = _extract_threshold(question, 75.0)
+        attendance_is_above = any(
+            word in q for word in ("above", "over", "greater than", "more than", ">=")
+        )
+        attendance_operator = ">=" if attendance_is_above else "<"
+        include_performance = _has_performance_intent(q)
+        filters = [f"a.attendance_pct {attendance_operator} {attendance_threshold}"]
+        if _has_pending_fee_intent(q):
+            filters.append("(fp.total_fees - fp.amount_paid) > 0")
+        elif "paid" in q:
+            filters.append("fp.payment_status = 'Paid'")
+        if dept:
+            filters.append(f"s.department = '{dept}'")
+        if sem is not None:
+            filters.append(f"s.semester = {sem}")
+
+        performance_cte = ""
+        performance_join = ""
+        performance_columns = ""
+        if include_performance:
+            marks_threshold = _extract_marks_threshold(question)
+            filters.append(f"p.avg_total_marks < {marks_threshold}")
+            performance_cte = (
+                "), perf AS ("
+                "  SELECT student_id, ROUND(AVG(internal_marks + exam_marks), 2) AS avg_total_marks, "
+                "  ROUND(AVG(exam_marks), 2) AS avg_exam_marks "
+                "  FROM assessments GROUP BY student_id"
+            )
+            performance_join = "JOIN perf p ON s.student_id = p.student_id "
+            performance_columns = "p.avg_total_marks, p.avg_exam_marks, "
+
+        sql = (
+            "WITH att AS ("
+            "  SELECT student_id, ROUND(100.0 * SUM(classes_attended) / NULLIF(SUM(total_classes), 0), 2) AS attendance_pct "
+            "  FROM attendance GROUP BY student_id"
+            f"{performance_cte} "
+            ") "
+            "SELECT s.student_id, s.full_name, s.department, s.semester, a.attendance_pct, "
+            f"{performance_columns}"
+            "fp.total_fees, fp.amount_paid, (fp.total_fees - fp.amount_paid) AS pending_balance, fp.payment_status "
+            "FROM students s "
+            "JOIN att a ON s.student_id = a.student_id "
+            f"{performance_join}"
+            "JOIN fee_payments fp ON s.student_id = fp.student_id "
+            f"WHERE {' AND '.join(filters)} "
+            f"ORDER BY a.attendance_pct {'DESC' if attendance_is_above else 'ASC'}, pending_balance DESC, s.student_id"
+        )
+        interpretation = (
+            f"Find students with attendance {attendance_operator} {attendance_threshold}% "
+            "and the requested fee condition."
+        )
+        if include_performance:
+            interpretation = (
+                f"Find students with attendance {attendance_operator} {attendance_threshold}%, "
+                f"average total marks below {_extract_marks_threshold(question)}, and the requested fee condition."
+            )
+        required_tables = ("students", "attendance", "fee_payments")
+        if include_performance:
+            required_tables = (*required_tables, "assessments")
+        return FallbackQueryPlan(
+            needs_clarification=False,
+            clarification_question="",
+            is_supported=True,
+            unsupported_reason="",
+            interpretation=interpretation,
+            required_tables=required_tables,
+            required_columns=(
+                "students.student_id",
+                "attendance.classes_attended",
+                "fee_payments.total_fees",
+                "fee_payments.amount_paid",
+            ),
+            requires_joins=True,
+            requires_aggregation=True,
+            execution_plan=(
+                "Aggregate attendance per student via a CTE",
+                "Join each student to the one-to-one fee payment record",
+                "Apply all requested attendance, fee, and optional performance filters",
+            ),
+            sql_query=sql,
+            expected_result="Student records satisfying every requested cross-domain condition.",
+            recommended_chart="scatter" if include_performance else "bar",
+        )
+
     # 2. Combined low attendance AND low academic performance
-    if ("attendance" in q) and any(w in q for w in ("performance", "mark", "exam", "score", "grade", "at-risk", "at risk", "low academic")):
+    if has_attendance_request and _has_performance_intent(q):
         att_thresh = _extract_threshold(question, 75.0)
-        marks_thresh = 50.0
+        marks_thresh = _extract_marks_threshold(question)
         dept_filter = f"AND s.department = '{dept}'" if dept else ""
         sql = (
             "WITH att AS ("

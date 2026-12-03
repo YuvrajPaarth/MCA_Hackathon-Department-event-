@@ -18,6 +18,7 @@ class ConversationTurn:
     student_ids: tuple[str, ...] = ()
     course_ids: tuple[str, ...] = ()
     departments: tuple[str, ...] = ()
+    admission_years: tuple[int, ...] = ()
     answer_summary: str = ""
     columns: tuple[str, ...] = ()
     metadata: dict[str, Any] = field(default_factory=dict)
@@ -89,6 +90,11 @@ class ContextManager:
                 lines.append(f"  Retrieved student_ids: {sample_ids}{suffix}")
             if t.departments:
                 lines.append(f"  Departments in result: {', '.join(t.departments)}")
+            if t.admission_years:
+                lines.append(
+                    "  Admission years in result: "
+                    + ", ".join(str(year) for year in t.admission_years)
+                )
             if t.answer_summary:
                 lines.append(f"  Summary: {t.answer_summary[:300]}")
         return "\n".join(lines)

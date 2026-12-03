@@ -73,7 +73,7 @@ def render_analytics_dashboard(db_ok: bool, snapshot: DatabaseSchemaSnapshot | N
                     cohort_df,
                     x="admission_year",
                     y=["avg_attendance_pct", "avg_total_marks"],
-                    title="Real Admission Cohort Overview (2023–2026)",
+                    title="Admission Cohort Overview",
                 )
                 st.plotly_chart(fig3, use_container_width=True)
 

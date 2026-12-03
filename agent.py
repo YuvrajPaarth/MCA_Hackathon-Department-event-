@@ -527,6 +527,12 @@ class AutonomousUniversityAgent:
         if "department" in df.columns and not df.empty:
             departments = tuple(str(x) for x in df["department"].dropna().unique().tolist())
 
+        admission_years: tuple[int, ...] = ()
+        if "admission_year" in df.columns and not df.empty:
+            admission_years = tuple(
+                int(x) for x in df["admission_year"].dropna().unique().tolist()
+            )
+
         context_manager.add_turn(
             ConversationTurn(
                 question=question,
@@ -537,6 +543,7 @@ class AutonomousUniversityAgent:
                 student_ids=student_ids,
                 course_ids=course_ids,
                 departments=departments,
+                admission_years=admission_years,
                 answer_summary=answer_text,
                 columns=tuple(str(c) for c in df.columns),
             )
