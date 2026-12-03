@@ -1,0 +1,461 @@
+"""Main Streamlit entrypoint for Alliance University Intelligence (YANTRIX 2026)."""
+
+from __future__ import annotations
+
+import base64
+import html
+from pathlib import Path
+
+import streamlit as st
+
+from components.agent_monitor import render_agent_monitor
+from components.analytics_dashboard import render_analytics_dashboard
+from components.chat_interface import render_chat_interface
+from components.dashboard import render_dashboard
+from components.database_explorer import render_database_explorer
+from components.query_history import render_query_history
+from components.sql_inspector import render_sql_inspector
+from config import CONFIG, logger
+from database import DatabaseError, verify_database_file
+from services.context_manager import ContextManager
+from services.llm_service import check_llm_status
+from services.schema_service import inspect_database_schema
+
+st.set_page_config(
+    page_title="ALLIANCE UNIVERSITY INTELLIGENCE | YANTRIX 2026",
+    page_icon=str(CONFIG.logo_image_path) if CONFIG.logo_image_path.exists() else None,
+    layout="wide",
+    initial_sidebar_state="expanded",
+)
+
+NAV_SECTIONS = [
+    "Dashboard",
+    "AI Intelligence",
+    "Agent Activity",
+    "Database Explorer",
+    "SQL Inspector",
+    "Analytics",
+    "Query History",
+]
+
+
+@st.cache_data(show_spinner=False)
+def _load_image_b64(path_str: str) -> str:
+    path = Path(path_str)
+    if not path.exists():
+        return ""
+    return base64.b64encode(path.read_bytes()).decode("ascii")
+
+
+def _inject_custom_css(campus_b64: str) -> None:
+    bg_layer = (
+        f'background-image: linear-gradient(135deg, rgba(6, 13, 25, 0.88) 0%, rgba(11, 23, 44, 0.82) 50%, rgba(6, 13, 25, 0.91) 100%), '
+        f'url("data:image/webp;base64,{campus_b64}"); '
+        "background-size: cover; background-position: center; background-attachment: fixed;"
+        if campus_b64
+        else "background: radial-gradient(circle at top right, #132542, #08111F 65%);"
+    )
+
+    st.markdown(
+        f"""
+        <style>
+        /* Hide unnecessary default Streamlit chrome while preserving sidebar toggle */
+        #MainMenu, footer, [data-testid="stToolbar"], [data-testid="stDecoration"] {{
+            visibility: hidden;
+            height: 0;
+        }}
+        header[data-testid="stHeader"] {{
+            background: transparent;
+        }}
+
+        /* Full-screen campus backdrop with controlled readability overlay */
+        .stApp {{
+            {bg_layer}
+            color: #F5F7FA;
+            font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+        }}
+
+        .block-container {{
+            padding-top: 1.4rem;
+            padding-bottom: 2.5rem;
+            max-width: 1380px;
+        }}
+
+        /* Sidebar glassmorphism */
+        section[data-testid="stSidebar"] {{
+            background: linear-gradient(180deg, rgba(8, 17, 31, 0.94) 0%, rgba(16, 28, 48, 0.92) 100%);
+            border-right: 1px solid rgba(216, 182, 106, 0.25);
+            backdrop-filter: blur(14px);
+        }}
+
+        /* Top Hero Banner */
+        .au-hero {{
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 20px;
+            padding: 18px 24px;
+            margin-bottom: 20px;
+            border-radius: 18px;
+            background: linear-gradient(135deg, rgba(16, 28, 48, 0.88), rgba(10, 20, 36, 0.92));
+            border: 1px solid rgba(216, 182, 106, 0.35);
+            box-shadow: 0 14px 36px rgba(0, 0, 0, 0.38);
+            backdrop-filter: blur(14px);
+            animation: auFadeIn 0.4s ease-out;
+        }}
+        .au-hero-left {{
+            display: flex;
+            align-items: center;
+            gap: 18px;
+        }}
+        .au-logo-frame {{
+            width: 68px;
+            height: 68px;
+            border-radius: 50%;
+            padding: 4px;
+            background: rgba(255, 255, 255, 0.94);
+            border: 2px solid #D8B66A;
+            box-shadow: 0 0 20px rgba(216, 182, 106, 0.28);
+            flex-shrink: 0;
+        }}
+        .au-logo-frame img {{
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            border-radius: 50%;
+        }}
+        .au-title {{
+            font-size: 1.55rem;
+            font-weight: 800;
+            letter-spacing: 0.04em;
+            color: #F5F7FA;
+            margin: 0;
+            line-height: 1.2;
+        }}
+        .au-subtitle {{
+            font-size: 0.92rem;
+            color: #A7B4C7;
+            margin-top: 3px;
+        }}
+        .au-tagline {{
+            font-size: 0.8rem;
+            color: #D8B66A;
+            font-style: italic;
+            letter-spacing: 0.03em;
+            margin-top: 2px;
+        }}
+        .au-hero-right {{
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 8px;
+        }}
+        .au-badge {{
+            display: inline-block;
+            padding: 5px 12px;
+            border-radius: 999px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            color: #08111F;
+            background: linear-gradient(135deg, #E8CA82, #D8B66A);
+        }}
+        .au-status-row {{
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            justify-content: flex-end;
+        }}
+        .au-status-pill {{
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 0.74rem;
+            font-weight: 600;
+            background: rgba(8, 17, 31, 0.75);
+            border: 1px solid rgba(66, 184, 255, 0.45);
+            color: #E2E8F0;
+        }}
+
+        /* Section headers */
+        .au-section-header {{
+            margin-bottom: 16px;
+        }}
+        .au-section-header h2 {{
+            margin: 0;
+            font-size: 1.35rem;
+            font-weight: 700;
+            color: #F5F7FA;
+        }}
+        .au-section-header p {{
+            margin: 4px 0 0 0;
+            font-size: 0.9rem;
+            color: #A7B4C7;
+        }}
+
+        /* KPI Cards */
+        .au-kpi-card {{
+            background: rgba(18, 33, 54, 0.88);
+            border: 1px solid rgba(167, 180, 199, 0.18);
+            border-radius: 14px;
+            padding: 18px 20px;
+            box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28);
+            backdrop-filter: blur(10px);
+            transition: transform 0.2s ease, border-color 0.2s ease;
+        }}
+        .au-kpi-card:hover {{
+            transform: translateY(-2px);
+            border-color: rgba(66, 184, 255, 0.5);
+        }}
+        .au-kpi-label {{
+            font-size: 0.78rem;
+            text-transform: uppercase;
+            letter-spacing: 0.07em;
+            color: #A7B4C7;
+            font-weight: 600;
+        }}
+        .au-kpi-value {{
+            font-size: 1.9rem;
+            font-weight: 800;
+            color: #F5F7FA;
+            margin: 6px 0 4px 0;
+        }}
+        .au-kpi-sub {{
+            font-size: 0.8rem;
+            color: #94A3B8;
+        }}
+
+        /* Glass panels & trace rows */
+        .au-glass-panel {{
+            background: rgba(18, 33, 54, 0.86);
+            border: 1px solid rgba(167, 180, 199, 0.2);
+            border-radius: 14px;
+            padding: 16px 18px;
+            margin-bottom: 12px;
+            backdrop-filter: blur(10px);
+        }}
+        .au-panel-title {{
+            font-size: 0.9rem;
+            font-weight: 700;
+            color: #D8B66A;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }}
+        .au-trace-row {{
+            background: rgba(16, 28, 48, 0.88);
+            border: 1px solid rgba(167, 180, 199, 0.16);
+            border-radius: 10px;
+            padding: 12px 15px;
+            margin-bottom: 9px;
+        }}
+        .au-trace-header {{
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            color: #F5F7FA;
+            font-size: 0.88rem;
+        }}
+        .au-trace-detail {{
+            color: #CBD5E1;
+            font-size: 0.84rem;
+            margin-top: 6px;
+        }}
+        .au-pill {{
+            padding: 2px 9px;
+            border-radius: 999px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            border: 1px solid #42B8FF;
+            background: rgba(8, 17, 31, 0.65);
+        }}
+
+        /* Chat bubbles */
+        .au-chat-user {{
+            background: linear-gradient(135deg, rgba(32, 66, 112, 0.88), rgba(20, 42, 74, 0.92));
+            border: 1px solid rgba(66, 184, 255, 0.42);
+            border-radius: 14px;
+            padding: 13px 16px;
+            margin: 10px 0 8px 0;
+            color: #F5F7FA;
+        }}
+        .au-chat-ai {{
+            background: rgba(18, 33, 54, 0.88);
+            border: 1px solid rgba(216, 182, 106, 0.35);
+            border-radius: 12px;
+            padding: 10px 15px;
+            margin-bottom: 8px;
+        }}
+        .au-chat-meta {{
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.78rem;
+            color: #A7B4C7;
+            margin-bottom: 4px;
+        }}
+        .au-divider {{
+            border: none;
+            border-top: 1px solid rgba(167, 180, 199, 0.16);
+            margin: 18px 0;
+        }}
+
+        /* Inputs, buttons & tabs */
+        .stButton > button {{
+            border-radius: 10px;
+            border: 1px solid rgba(66, 184, 255, 0.35);
+            background: rgba(18, 33, 54, 0.88);
+            color: #F5F7FA;
+            font-weight: 600;
+            transition: all 0.18s ease;
+        }}
+        .stButton > button:hover {{
+            border-color: #D8B66A;
+            color: #D8B66A;
+        }}
+        .stButton > button[kind="primary"] {{
+            background: linear-gradient(135deg, #1E6FA8, #42B8FF);
+            color: #08111F;
+            border: none;
+        }}
+
+        @keyframes auFadeIn {{
+            from {{ opacity: 0; transform: translateY(-6px); }}
+            to {{ opacity: 1; transform: translateY(0); }}
+        }}
+
+        @media (max-width: 768px) {{
+            .au-hero {{ flex-direction: column; align-items: flex-start; }}
+            .au-hero-right {{ align-items: flex-start; }}
+        }}
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def _init_session_state(db_ok: bool) -> None:
+    if "context_manager" not in st.session_state:
+        st.session_state.context_manager = ContextManager(max_turns=CONFIG.max_history_turns)
+    if "chat_history" not in st.session_state:
+        st.session_state.chat_history = []
+    if "query_history" not in st.session_state:
+        st.session_state.query_history = []
+    if "nav_section" not in st.session_state:
+        st.session_state.nav_section = "Dashboard"
+    if "schema_snapshot" not in st.session_state and db_ok:
+        try:
+            st.session_state.schema_snapshot = inspect_database_schema()
+        except DatabaseError as exc:
+            logger.error("Failed initial schema inspection: %s", exc)
+            st.session_state.schema_snapshot = None
+
+
+def main() -> None:
+    campus_b64 = _load_image_b64(str(CONFIG.campus_image_path))
+    logo_b64 = _load_image_b64(str(CONFIG.logo_image_path))
+    _inject_custom_css(campus_b64)
+
+    db_ok, db_status_msg = verify_database_file()
+    llm_ok, llm_status_msg = check_llm_status()
+    _init_session_state(db_ok)
+    snapshot = st.session_state.get("schema_snapshot")
+
+    # Sidebar Navigation & Telemetry
+    with st.sidebar:
+        if logo_b64:
+            st.markdown(
+                f"""
+                <div style="text-align: center; padding: 6px 0 12px 0;">
+                    <div class="au-logo-frame" style="margin: 0 auto 10px auto; width: 76px; height: 76px;">
+                        <img src="data:image/webp;base64,{logo_b64}" alt="Alliance University Emblem" />
+                    </div>
+                    <div style="font-weight: 800; font-size: 0.95rem; letter-spacing: 0.05em; color: #F5F7FA;">
+                        ALLIANCE UNIVERSITY
+                    </div>
+                    <div style="font-size: 0.74rem; color: #D8B66A;">YANTRIX 2026</div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+
+        selected_nav = st.radio(
+            "Navigation",
+            options=NAV_SECTIONS,
+            index=NAV_SECTIONS.index(st.session_state.nav_section),
+            label_visibility="collapsed",
+        )
+        st.session_state.nav_section = selected_nav
+
+        st.markdown("<hr class='au-divider'/>", unsafe_allow_html=True)
+        st.markdown("**System Connectivity**")
+        if db_ok:
+            st.success(f"DB: {db_status_msg}")
+        else:
+            st.error(f"DB: {db_status_msg}")
+
+        if llm_ok:
+            st.success(f"AI: {llm_status_msg}")
+        else:
+            st.warning(f"AI: {llm_status_msg}")
+
+        st.markdown("<hr class='au-divider'/>", unsafe_allow_html=True)
+        st.caption(
+            f"Session Queries: **{len(st.session_state.query_history)}** • "
+            f"Context Turns: **{len(st.session_state.context_manager.turns)}**"
+        )
+
+    # Top Hero Header
+    logo_html = (
+        f'<div class="au-logo-frame"><img src="data:image/webp;base64,{logo_b64}" alt="Alliance University Emblem" /></div>'
+        if logo_b64
+        else ""
+    )
+    db_pill_color = "#38D399" if db_ok else "#F87171"
+    ai_pill_color = "#42B8FF" if llm_ok else "#D8B66A"
+    db_pill_text = "SQLite Read-Only Connected" if db_ok else "Database Disconnected"
+    ai_pill_text = "Groq LLM Ready" if llm_ok else "Local Schema-Aware Engine"
+
+    st.markdown(
+        f"""
+        <div class="au-hero">
+            <div class="au-hero-left">
+                {logo_html}
+                <div>
+                    <h1 class="au-title">{html.escape(CONFIG.app_title)}</h1>
+                    <div class="au-subtitle">{html.escape(CONFIG.app_subtitle)}</div>
+                    <div class="au-tagline">"{html.escape(CONFIG.tagline)}"</div>
+                </div>
+            </div>
+            <div class="au-hero-right">
+                <span class="au-badge">{html.escape(CONFIG.hackathon_badge)}</span>
+                <div class="au-status-row">
+                    <span class="au-status-pill" style="border-color: {db_pill_color};">● {db_pill_text}</span>
+                    <span class="au-status-pill" style="border-color: {ai_pill_color};">● {ai_pill_text}</span>
+                </div>
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    # Route to selected workspace section
+    if selected_nav == "Dashboard":
+        render_dashboard(db_ok)
+    elif selected_nav == "AI Intelligence":
+        render_chat_interface(db_ok)
+    elif selected_nav == "Agent Activity":
+        render_agent_monitor()
+    elif selected_nav == "Database Explorer":
+        render_database_explorer(snapshot)
+    elif selected_nav == "SQL Inspector":
+        render_sql_inspector()
+    elif selected_nav == "Analytics":
+        render_analytics_dashboard(db_ok, snapshot)
+    elif selected_nav == "Query History":
+        render_query_history()
+
+
+if __name__ == "__main__":
+    main()

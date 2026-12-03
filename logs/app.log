@@ -1,0 +1,48 @@
+2026-12-03 10:49:17 | WARNING | alliance_intelligence | Rejected SQL query: Forbidden SQL operation 'DELETE' detected. Only read-only SELECT queries are allowed.
+2026-12-03 10:49:17 | WARNING | alliance_intelligence | Rejected SQL query: Forbidden SQL operation 'DELETE' detected. Only read-only SELECT queries are allowed.
+2026-12-03 10:49:17 | WARNING | alliance_intelligence | Rejected SQL query: Forbidden SQL operation 'UPDATE' detected. Only read-only SELECT queries are allowed.
+2026-12-03 10:49:17 | WARNING | alliance_intelligence | Rejected SQL query: Forbidden SQL operation 'DROP' detected. Only read-only SELECT queries are allowed.
+2026-12-03 10:49:17 | WARNING | alliance_intelligence | Rejected SQL query: Forbidden SQL operation 'INSERT' detected. Only read-only SELECT queries are allowed.
+2026-12-03 10:49:17 | WARNING | alliance_intelligence | Rejected SQL query: Forbidden SQL operation 'ALTER' detected. Only read-only SELECT queries are allowed.
+2026-12-03 10:49:17 | WARNING | alliance_intelligence | Rejected SQL query: Forbidden SQL operation 'CREATE' detected. Only read-only SELECT queries are allowed.
+2026-12-03 10:49:17 | WARNING | alliance_intelligence | Rejected SQL query: Forbidden SQL operation 'REPLACE' detected. Only read-only SELECT queries are allowed.
+2026-12-03 10:49:17 | WARNING | alliance_intelligence | Rejected SQL query: Forbidden SQL operation 'ATTACH' detected. Only read-only SELECT queries are allowed.
+2026-12-03 10:49:17 | WARNING | alliance_intelligence | Rejected SQL query: Forbidden SQL operation 'PRAGMA' detected. Only read-only SELECT queries are allowed.
+2026-12-03 10:49:17 | WARNING | alliance_intelligence | Rejected SQL query: Multiple SQL statements are prohibited for security.
+2026-12-03 10:49:17 | WARNING | alliance_intelligence | Rejected SQL query: Access to internal system table 'sqlite_master' is disallowed.
+2026-12-03 10:49:17 | WARNING | alliance_intelligence | Rejected SQL query: Table 'unknown_table' is not in the allowlisted university schema.
+2026-12-03 10:49:17 | WARNING | alliance_intelligence | Rejected SQL query: Forbidden SQL operation 'DELETE' detected. Only read-only SELECT queries are allowed.
+2026-12-03 10:49:17 | WARNING | alliance_intelligence | Rejected SQL query: SQL query is empty.
+2026-12-03 10:49:17 | WARNING | alliance_intelligence | Rejected SQL query: SQL query is empty.
+2026-12-03 10:49:41 | WARNING | alliance_intelligence | Rejected SQL query: Forbidden SQL operation 'DELETE' detected. Only read-only SELECT queries are allowed.
+2026-12-03 10:49:41 | WARNING | alliance_intelligence | Rejected SQL query: Forbidden SQL operation 'DELETE' detected. Only read-only SELECT queries are allowed.
+2026-12-03 10:49:41 | WARNING | alliance_intelligence | Rejected SQL query: Forbidden SQL operation 'UPDATE' detected. Only read-only SELECT queries are allowed.
+2026-12-03 10:49:41 | WARNING | alliance_intelligence | Rejected SQL query: Forbidden SQL operation 'DROP' detected. Only read-only SELECT queries are allowed.
+2026-12-03 10:49:41 | WARNING | alliance_intelligence | Rejected SQL query: Forbidden SQL operation 'INSERT' detected. Only read-only SELECT queries are allowed.
+2026-12-03 10:49:41 | WARNING | alliance_intelligence | Rejected SQL query: Forbidden SQL operation 'ALTER' detected. Only read-only SELECT queries are allowed.
+2026-12-03 10:49:41 | WARNING | alliance_intelligence | Rejected SQL query: Forbidden SQL operation 'CREATE' detected. Only read-only SELECT queries are allowed.
+2026-12-03 10:49:41 | WARNING | alliance_intelligence | Rejected SQL query: Forbidden SQL operation 'REPLACE' detected. Only read-only SELECT queries are allowed.
+2026-12-03 10:49:41 | WARNING | alliance_intelligence | Rejected SQL query: Forbidden SQL operation 'ATTACH' detected. Only read-only SELECT queries are allowed.
+2026-12-03 10:49:41 | WARNING | alliance_intelligence | Rejected SQL query: Forbidden SQL operation 'PRAGMA' detected. Only read-only SELECT queries are allowed.
+2026-12-03 10:49:41 | WARNING | alliance_intelligence | Rejected SQL query: Multiple SQL statements are prohibited for security.
+2026-12-03 10:49:41 | WARNING | alliance_intelligence | Rejected SQL query: Access to internal system table 'sqlite_master' is disallowed.
+2026-12-03 10:49:41 | WARNING | alliance_intelligence | Rejected SQL query: Table 'unknown_table' is not in the allowlisted university schema.
+2026-12-03 10:49:41 | WARNING | alliance_intelligence | Rejected SQL query: Forbidden SQL operation 'DELETE' detected. Only read-only SELECT queries are allowed.
+2026-12-03 10:49:41 | WARNING | alliance_intelligence | Rejected SQL query: SQL query is empty.
+2026-12-03 10:49:41 | WARNING | alliance_intelligence | Rejected SQL query: SQL query is empty.
+2026-12-03 10:50:00 | WARNING | alliance_intelligence | Rejected SQL query: Forbidden SQL operation 'DELETE' detected. Only read-only SELECT queries are allowed.
+2026-12-03 10:50:00 | WARNING | alliance_intelligence | Rejected SQL query: Forbidden SQL operation 'DELETE' detected. Only read-only SELECT queries are allowed.
+2026-12-03 10:50:00 | WARNING | alliance_intelligence | Rejected SQL query: Forbidden SQL operation 'UPDATE' detected. Only read-only SELECT queries are allowed.
+2026-12-03 10:50:00 | WARNING | alliance_intelligence | Rejected SQL query: Forbidden SQL operation 'DROP' detected. Only read-only SELECT queries are allowed.
+2026-12-03 10:50:00 | WARNING | alliance_intelligence | Rejected SQL query: Forbidden SQL operation 'INSERT' detected. Only read-only SELECT queries are allowed.
+2026-12-03 10:50:00 | WARNING | alliance_intelligence | Rejected SQL query: Forbidden SQL operation 'ALTER' detected. Only read-only SELECT queries are allowed.
+2026-12-03 10:50:00 | WARNING | alliance_intelligence | Rejected SQL query: Forbidden SQL operation 'CREATE' detected. Only read-only SELECT queries are allowed.
+2026-12-03 10:50:00 | WARNING | alliance_intelligence | Rejected SQL query: Forbidden SQL operation 'REPLACE' detected. Only read-only SELECT queries are allowed.
+2026-12-03 10:50:00 | WARNING | alliance_intelligence | Rejected SQL query: Forbidden SQL operation 'ATTACH' detected. Only read-only SELECT queries are allowed.
+2026-12-03 10:50:00 | WARNING | alliance_intelligence | Rejected SQL query: Forbidden SQL operation 'PRAGMA' detected. Only read-only SELECT queries are allowed.
+2026-12-03 10:50:00 | WARNING | alliance_intelligence | Rejected SQL query: Multiple SQL statements are prohibited for security.
+2026-12-03 10:50:00 | WARNING | alliance_intelligence | Rejected SQL query: Access to internal system table 'sqlite_master' is disallowed.
+2026-12-03 10:50:00 | WARNING | alliance_intelligence | Rejected SQL query: Table 'unknown_table' is not in the allowlisted university schema.
+2026-12-03 10:50:00 | WARNING | alliance_intelligence | Rejected SQL query: Forbidden SQL operation 'DELETE' detected. Only read-only SELECT queries are allowed.
+2026-12-03 10:50:00 | WARNING | alliance_intelligence | Rejected SQL query: SQL query is empty.
+2026-12-03 10:50:00 | WARNING | alliance_intelligence | Rejected SQL query: SQL query is empty.
