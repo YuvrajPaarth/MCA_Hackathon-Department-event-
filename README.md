@@ -2,6 +2,8 @@
 
 **Autonomous University Intelligence System** - *YANTRIX 2026: The Agentic AI Challenge*
 
+**Live deployment:** [Open the Streamlit app](https://t3lwdu8mf9spu324e7vpbh.streamlit.app)
+
 Alliance University Intelligence is a Streamlit application for exploring the supplied university SQLite database in plain English. It turns a question into an audited, read-only `SELECT`, runs it against the real database, analyses the result, and exposes the records, chart, SQL, and agent trace.
 
 ## Capabilities
