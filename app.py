@@ -486,9 +486,18 @@ def _inject_custom_css(campus_b64: str) -> None:
             box-shadow: 0 10px 28px rgba(54, 84, 111, 0.2);
         }}
         div[data-testid="stPopoverBody"] {{
+            position: fixed !important;
+            inset: auto !important;
+            transform: none !important;
             background: rgba(255, 255, 255, 0.9);
             border: 1px solid rgba(68, 107, 139, 0.2);
             box-shadow: 0 18px 42px rgba(54, 84, 111, 0.18);
+            left: auto !important;
+            right: 1rem !important;
+            top: auto !important;
+            bottom: 5.5rem !important;
+            max-width: calc(100vw - 2rem) !important;
+            z-index: 1001 !important;
         }}
         .au-ai-panel-title, .au-ai-empty-state strong {{
             color: #1F3552;
@@ -509,6 +518,52 @@ def _inject_custom_css(campus_b64: str) -> None:
         .stTextInput label, .stTextArea label, .stNumberInput label,
         div[data-baseweb="select"] label {{
             color: #35536D !important;
+        }}
+        /* Streamlit-native controls must use the same readable light palette. */
+        div[data-testid="stMarkdownContainer"],
+        div[data-testid="stMarkdownContainer"] p,
+        div[data-testid="stMarkdownContainer"] li,
+        div[data-testid="stMarkdownContainer"] strong,
+        div[data-testid="stCaptionContainer"],
+        div[data-testid="stWidgetLabel"] p {{
+            color: #1F3552 !important;
+        }}
+        div[data-testid="stAlert"] {{
+            background: rgba(255, 255, 255, 0.82) !important;
+            border: 1px solid rgba(42, 127, 184, 0.24) !important;
+            color: #1F3552 !important;
+        }}
+        div[data-testid="stAlert"] p,
+        div[data-testid="stAlert"] span {{
+            color: #1F3552 !important;
+        }}
+        div[data-testid="stExpander"] details,
+        div[data-testid="stExpander"] summary,
+        div[data-testid="stExpander"] summary p {{
+            color: #1F3552 !important;
+        }}
+        div[data-baseweb="tab"], div[data-baseweb="tab"] p {{
+            color: #1F3552 !important;
+        }}
+        div[data-baseweb="select"] *,
+        div[data-testid="stSelectbox"] *,
+        div[data-testid="stMultiSelect"] * {{
+            color: #1F3552 !important;
+        }}
+        .stButton > button *,
+        .stDownloadButton > button * {{
+            color: inherit !important;
+        }}
+        .stButton > button[kind="primary"],
+        .stButton > button[kind="primary"] *,
+        .stFormSubmitButton > button,
+        .stFormSubmitButton > button * {{
+            color: #FFFFFF !important;
+            -webkit-text-fill-color: #FFFFFF !important;
+        }}
+        textarea::placeholder, input::placeholder {{
+            color: #66798C !important;
+            opacity: 1 !important;
         }}
         </style>
         """,

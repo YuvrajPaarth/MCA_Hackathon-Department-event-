@@ -9,6 +9,7 @@ from streamlit.testing.v1 import AppTest
 
 def test_streamlit_app_all_sections_render_without_exceptions() -> None:
     app_path = Path(__file__).resolve().parent.parent / "app.py"
+    assert (app_path.parent / ".streamlit" / "config.toml").exists()
     at = AppTest.from_file(str(app_path), default_timeout=20)
     at.run()
     assert not at.exception, f"Dashboard raised exception: {at.exception}"
