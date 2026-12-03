@@ -12,6 +12,16 @@ def test_streamlit_app_all_sections_render_without_exceptions() -> None:
     assert (app_path.parent / ".streamlit" / "config.toml").exists()
     at = AppTest.from_file(str(app_path), default_timeout=20)
     at.run()
+    assert not at.exception, f"Sign-in page raised exception: {at.exception}"
+
+    # AppTest has no browser cookie jar, so seed a non-sensitive session identity
+    # before exercising the authenticated workspace pages.
+    at.session_state["_auth_user"] = {
+        "full_name": "Test User",
+        "email": "test@example.edu",
+        "role": "Analyst",
+    }
+    at.run()
     assert not at.exception, f"Dashboard raised exception: {at.exception}"
 
     # The chatbot is available from the floating top-level AI popover.

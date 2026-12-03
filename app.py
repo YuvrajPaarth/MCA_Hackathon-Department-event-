@@ -8,8 +8,10 @@ from pathlib import Path
 
 import streamlit as st
 
+from auth import current_user, init_auth_state, sign_out
 from components.agent_monitor import render_agent_monitor
 from components.analytics_dashboard import render_analytics_dashboard
+from components.auth_page import render_auth_page
 from components.chat_interface import render_chat_interface
 from components.dashboard import render_dashboard
 from components.database_explorer import render_database_explorer
@@ -565,6 +567,96 @@ def _inject_custom_css(campus_b64: str) -> None:
             color: #66798C !important;
             opacity: 1 !important;
         }}
+        .au-auth-brand {{
+            display: flex;
+            align-items: center;
+            gap: 18px;
+            max-width: 940px;
+            margin: 5vh auto 1.3rem;
+            padding: 1.35rem 1.5rem;
+            border: 1px solid rgba(181, 133, 34, 0.32);
+            border-radius: 22px;
+            background: rgba(255, 255, 255, 0.76);
+            box-shadow: 0 18px 42px rgba(54, 84, 111, 0.14);
+            backdrop-filter: blur(18px);
+        }}
+        .au-auth-logo {{
+            width: 66px;
+            height: 66px;
+            padding: 4px;
+            flex: 0 0 auto;
+            border: 2px solid #B58522;
+            border-radius: 50%;
+            background: #FFFFFF;
+        }}
+        .au-auth-logo img {{
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            border-radius: 50%;
+        }}
+        .au-auth-brand h1 {{
+            margin: 0.15rem 0 0;
+            color: #1F3552;
+            font-size: clamp(1.35rem, 3vw, 2rem);
+            letter-spacing: 0.025em;
+        }}
+        .au-auth-brand p {{
+            margin: 0.35rem 0 0;
+            color: #5F7185;
+            line-height: 1.45;
+        }}
+        .au-auth-kicker {{
+            color: #8A671D;
+            font-size: 0.72rem;
+            font-weight: 800;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }}
+        .au-auth-intro, .au-auth-note {{
+            max-width: 940px;
+            margin-left: auto;
+            margin-right: auto;
+        }}
+        .au-auth-intro {{
+            margin-bottom: 0.75rem;
+        }}
+        .au-auth-intro h2 {{
+            margin: 0;
+            color: #1F3552;
+            font-size: 1.45rem;
+        }}
+        .au-auth-intro p {{
+            margin: 0.25rem 0 0;
+            color: #5F7185;
+        }}
+        .au-auth-note {{
+            display: flex;
+            flex-direction: column;
+            gap: 0.25rem;
+            margin-top: 1rem;
+            padding: 0.8rem 1rem;
+            border-left: 3px solid #B58522;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.58);
+            color: #5F7185;
+            line-height: 1.45;
+        }}
+        .au-auth-note strong {{
+            color: #1F3552;
+        }}
+        .au-user-strip {{
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            margin: 0.05rem 0 0.6rem;
+            padding: 0.45rem 0.75rem;
+            border: 1px solid rgba(42, 127, 184, 0.2);
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.56);
+            color: #35536D;
+            font-size: 0.82rem;
+        }}
         </style>
         """,
         unsafe_allow_html=True,
@@ -592,6 +684,11 @@ def main() -> None:
     campus_b64 = _load_image_b64(str(CONFIG.campus_image_path))
     logo_b64 = _load_image_b64(str(CONFIG.logo_image_path))
     _inject_custom_css(campus_b64)
+
+    init_auth_state()
+    if current_user() is None:
+        render_auth_page(logo_b64)
+        return
 
     db_ok, _db_status_msg = verify_database_file()
     _init_session_state(db_ok)
@@ -621,6 +718,19 @@ def main() -> None:
         """,
         unsafe_allow_html=True,
     )
+
+    signed_in_user = current_user()
+    identity_col, signout_col = st.columns([8, 1])
+    with identity_col:
+        if signed_in_user:
+            st.markdown(
+                f'<div class="au-user-strip">Signed in as <strong>{html.escape(signed_in_user.full_name)}</strong> · {html.escape(signed_in_user.role)}</div>',
+                unsafe_allow_html=True,
+            )
+    with signout_col:
+        if st.button("Sign out", key="sign_out_button", use_container_width=True):
+            sign_out()
+            st.rerun()
 
     # Navigation now lives at the top; the AI entry point remains available from
     # every page as a floating popover.
