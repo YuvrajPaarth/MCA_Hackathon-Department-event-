@@ -22,6 +22,7 @@ from config import CONFIG, logger
 from database import DatabaseError, verify_database_file
 from services.context_manager import ContextManager
 from services.schema_service import inspect_database_schema
+from theme import THEME_OPTIONS, current_theme, init_theme_state
 
 st.set_page_config(
     page_title="ALLIANCE UNIVERSITY INTELLIGENCE | YANTRIX 2026",
@@ -49,7 +50,7 @@ def _load_image_b64(path_str: str) -> str:
     return base64.b64encode(path.read_bytes()).decode("ascii")
 
 
-def _inject_custom_css(campus_b64: str) -> None:
+def _inject_custom_css(campus_b64: str, theme: str = "Light glass") -> None:
     bg_layer = (
         f'background-image: linear-gradient(135deg, rgba(248, 251, 255, 0.88) 0%, rgba(233, 242, 250, 0.78) 50%, rgba(248, 251, 255, 0.91) 100%), '
         f'url("data:image/webp;base64,{campus_b64}"); '
@@ -57,6 +58,138 @@ def _inject_custom_css(campus_b64: str) -> None:
         if campus_b64
         else "background: radial-gradient(circle at top right, #F8FBFF, #EAF2F8 65%);"
     )
+
+    theme_override = ""
+    if theme == "Midnight glass":
+        theme_override = """
+        /* Midnight glass shell. The chatbot intentionally stays light for contrast. */
+        .stApp {
+            background: linear-gradient(135deg, #0D1B2A 0%, #152B43 55%, #0B1623 100%) !important;
+            color: #E8F0F7 !important;
+        }
+        section[data-testid="stSidebar"] {
+            background: linear-gradient(180deg, rgba(9, 22, 37, 0.96), rgba(15, 35, 57, 0.94)) !important;
+            border-right-color: rgba(146, 192, 221, 0.25) !important;
+        }
+        .au-hero, .au-kpi-card, .au-glass-panel, .au-trace-row {
+            background: rgba(17, 34, 54, 0.82) !important;
+            border-color: rgba(146, 192, 221, 0.24) !important;
+            box-shadow: 0 14px 34px rgba(0, 0, 0, 0.28) !important;
+        }
+        .au-title, .au-section-header h2, .au-kpi-value, .au-trace-header {
+            color: #F4F8FB !important;
+        }
+        .au-subtitle, .au-section-header p, .au-kpi-label, .au-kpi-sub,
+        .au-trace-detail, .au-chat-meta {
+            color: #B7C7D5 !important;
+        }
+        .au-chat-user {
+            background: linear-gradient(135deg, #D9ECFA, #F0F7FC) !important;
+            border-color: rgba(146, 192, 221, 0.52) !important;
+            color: #1F3552 !important;
+        }
+        .au-chat-ai {
+            background: rgba(255, 255, 255, 0.92) !important;
+            border-color: rgba(42, 127, 184, 0.25) !important;
+            color: #1F3552 !important;
+        }
+        .au-chat-ai *, .au-chat-user * {
+            color: #1F3552 !important;
+        }
+        .au-status-pill, .au-user-strip {
+            background: rgba(17, 34, 54, 0.74) !important;
+            color: #E8F0F7 !important;
+            border-color: rgba(146, 192, 221, 0.28) !important;
+        }
+        div[data-testid="stRadio"] label {
+            background: rgba(17, 34, 54, 0.82) !important;
+            border-color: rgba(146, 192, 221, 0.25) !important;
+            color: #E8F0F7 !important;
+        }
+        div[data-testid="stRadio"] label p,
+        div[data-testid="stRadio"] label span {
+            color: #E8F0F7 !important;
+        }
+        div[data-testid="stRadio"] label:has(input:checked) {
+            background: rgba(216, 182, 106, 0.2) !important;
+            border-color: #D8B66A !important;
+        }
+        .stButton > button {
+            background: rgba(17, 34, 54, 0.84) !important;
+            color: #F4F8FB !important;
+            border-color: rgba(146, 192, 221, 0.3) !important;
+        }
+        .stButton > button:hover {
+            color: #D8B66A !important;
+        }
+        .stTextInput input, .stTextArea textarea, .stNumberInput input,
+        div[data-baseweb="select"] > div {
+            background: rgba(14, 29, 46, 0.9) !important;
+            color: #F4F8FB !important;
+            border-color: rgba(146, 192, 221, 0.3) !important;
+        }
+        .stTextInput label, .stTextArea label, .stNumberInput label,
+        div[data-baseweb="select"] label {
+            color: #D6E3ED !important;
+        }
+        div[data-baseweb="select"] *, div[data-testid="stSelectbox"] * {
+            color: #F4F8FB !important;
+        }
+        div[data-testid="stMarkdownContainer"],
+        div[data-testid="stMarkdownContainer"] p,
+        div[data-testid="stMarkdownContainer"] li,
+        div[data-testid="stMarkdownContainer"] strong,
+        div[data-testid="stCaptionContainer"],
+        div[data-testid="stWidgetLabel"] p {
+            color: #E8F0F7 !important;
+        }
+        div[data-testid="stAlert"] {
+            background: rgba(17, 34, 54, 0.88) !important;
+            border-color: rgba(146, 192, 221, 0.3) !important;
+            color: #F4F8FB !important;
+        }
+        div[data-testid="stAlert"] p, div[data-testid="stAlert"] span {
+            color: #F4F8FB !important;
+        }
+        div[data-testid="stExpander"] details,
+        div[data-testid="stExpander"] summary,
+        div[data-testid="stExpander"] summary p,
+        div[data-baseweb="tab"], div[data-baseweb="tab"] p {
+            color: #E8F0F7 !important;
+        }
+        /* Keep the floating AI workspace light in both site themes. */
+        div[data-testid="stPopoverBody"] {
+            background: rgba(255, 255, 255, 0.97) !important;
+            color: #1F3552 !important;
+            border-color: rgba(68, 107, 139, 0.24) !important;
+        }
+        div[data-testid="stPopoverBody"] div[data-testid="stMarkdownContainer"],
+        div[data-testid="stPopoverBody"] div[data-testid="stMarkdownContainer"] p,
+        div[data-testid="stPopoverBody"] div[data-testid="stMarkdownContainer"] li,
+        div[data-testid="stPopoverBody"] label,
+        div[data-testid="stPopoverBody"] [data-testid="stCaptionContainer"],
+        div[data-testid="stPopoverBody"] [data-testid="stWidgetLabel"] p {
+            color: #1F3552 !important;
+        }
+        div[data-testid="stPopoverBody"] div[data-testid="stForm"] {
+            background: rgba(239, 247, 253, 0.9) !important;
+        }
+        div[data-testid="stPopoverBody"] textarea,
+        div[data-testid="stPopoverBody"] input {
+            background: #FFFFFF !important;
+            color: #1F3552 !important;
+            border-color: rgba(68, 107, 139, 0.24) !important;
+        }
+        div[data-testid="stPopoverBody"] .stButton > button {
+            background: rgba(255, 255, 255, 0.9) !important;
+            color: #1F3552 !important;
+        }
+        div[data-testid="stPopoverBody"] .stButton > button[kind="primary"],
+        div[data-testid="stPopoverBody"] .stButton > button[kind="primary"] * {
+            background: linear-gradient(135deg, #2679AE, #42A5D9) !important;
+            color: #FFFFFF !important;
+        }
+        """
 
     st.markdown(
         f"""
@@ -758,6 +891,7 @@ def _inject_custom_css(campus_b64: str) -> None:
             font-weight: 800;
             white-space: nowrap;
         }}
+        {theme_override}
         </style>
         """,
         unsafe_allow_html=True,
@@ -784,7 +918,8 @@ def _init_session_state(db_ok: bool) -> None:
 def main() -> None:
     campus_b64 = _load_image_b64(str(CONFIG.campus_image_path))
     logo_b64 = _load_image_b64(str(CONFIG.logo_image_path))
-    _inject_custom_css(campus_b64)
+    init_theme_state()
+    _inject_custom_css(campus_b64, current_theme())
 
     init_auth_state()
     if current_user() is None:
@@ -821,13 +956,15 @@ def main() -> None:
     )
 
     signed_in_user = current_user()
-    identity_col, signout_col = st.columns([8, 1])
+    identity_col, theme_col, signout_col = st.columns([6, 2, 1])
     with identity_col:
         if signed_in_user:
             st.markdown(
                 f'<div class="au-user-strip">Signed in as <strong>{html.escape(signed_in_user.full_name)}</strong> · {html.escape(signed_in_user.role)}</div>',
                 unsafe_allow_html=True,
             )
+    with theme_col:
+        st.selectbox("Theme", options=THEME_OPTIONS, key="site_theme")
     with signout_col:
         if st.button("Sign out", key="sign_out_button", use_container_width=True):
             sign_out()

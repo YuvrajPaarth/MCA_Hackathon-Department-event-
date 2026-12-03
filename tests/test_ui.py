@@ -23,6 +23,8 @@ def test_streamlit_app_all_sections_render_without_exceptions() -> None:
     }
     at.run()
     assert not at.exception, f"Dashboard raised exception: {at.exception}"
+    assert any(select.label == "Theme" for select in at.selectbox)
+    assert at.session_state["site_theme"] == "Light glass"
 
     # The chatbot is available from the floating top-level AI popover.
     quick_btns = [b for b in at.button if b.key and b.key.startswith("quick_q_")]

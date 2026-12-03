@@ -8,6 +8,7 @@ import streamlit as st
 
 from auth import ROLES, authenticate, register_user
 from config import CONFIG
+from theme import THEME_OPTIONS
 
 
 def _render_auth_brand(logo_b64: str) -> None:
@@ -34,6 +35,10 @@ def _render_auth_brand(logo_b64: str) -> None:
 def render_auth_page(logo_b64: str) -> None:
     """Render the sign-in/create-account gate before the intelligence workspace."""
     _render_auth_brand(logo_b64)
+
+    theme_col = st.columns([3, 1])[1]
+    with theme_col:
+        st.selectbox("Theme", options=THEME_OPTIONS, key="site_theme")
 
     st.markdown(
         """
