@@ -1,4 +1,4 @@
-"""Automated UI smoke tests across all 7 Streamlit navigation sections."""
+"""Automated UI smoke tests across the top navigation and floating AI chat."""
 
 from __future__ import annotations
 
@@ -13,18 +13,14 @@ def test_streamlit_app_all_sections_render_without_exceptions() -> None:
     at.run()
     assert not at.exception, f"Dashboard raised exception: {at.exception}"
 
-    # Trigger an example question in AI Intelligence
-    at.sidebar.radio[0].set_value("AI Intelligence").run()
-    assert not at.exception, f"AI Intelligence raised exception: {at.exception}"
-
-    # Click the first example question button
+    # The chatbot is available from the floating top-level AI popover.
     ex_btns = [b for b in at.button if b.key and b.key.startswith("ex_q_")]
     assert len(ex_btns) == 10
     ex_btns[2].click().run()  # "Show students whose attendance is below 75%."
     assert not at.exception, f"Example query execution raised exception: {at.exception}"
     assert len(at.session_state["query_history"]) >= 1
 
-    # Check Agent Activity, Database Explorer, SQL Inspector, Analytics, Query History
+    # Check every top navigation section.
     for section in [
         "Agent Activity",
         "Database Explorer",
@@ -32,5 +28,5 @@ def test_streamlit_app_all_sections_render_without_exceptions() -> None:
         "Analytics",
         "Query History",
     ]:
-        at.sidebar.radio[0].set_value(section).run()
+        at.radio[0].set_value(section).run()
         assert not at.exception, f"Section '{section}' raised exception: {at.exception}"

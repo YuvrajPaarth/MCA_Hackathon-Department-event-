@@ -283,7 +283,7 @@ class AutonomousUniversityAgent:
             )
 
         if not plan.is_supported:
-            if CONFIG.has_grok_key and mode.startswith("Grok"):
+            if CONFIG.has_llm_provider and mode.startswith(("Grok", "Groq")):
                 general_start = time.perf_counter()
                 try:
                     general_answer = self.llm_service.answer_general_question(question)

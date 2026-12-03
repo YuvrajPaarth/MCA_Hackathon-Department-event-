@@ -267,8 +267,8 @@ class UniversityLLMService:
 
     def answer_general_question(self, question: str) -> str:
         """Answer a non-database question with Grok, without inventing a database result."""
-        if not CONFIG.has_grok_key:
-            raise LLMServiceError("Grok is not configured.")
+        if not CONFIG.has_llm_provider:
+            raise LLMServiceError("No LLM provider is configured.")
 
         client, provider = self._get_client()
         try:

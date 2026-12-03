@@ -57,7 +57,7 @@ XAI_API_KEY=your_xai_key_here
 GROK_MODEL=grok-4.7
 ```
 
-`GROK_API_KEY` is accepted as an alias. `GROQ_API_KEY` remains supported as a database-only alternative.
+`GROK_API_KEY` is accepted as an alias. `GROQ_API_KEY` is also supported; either configured provider can answer general questions, while xAI Grok is preferred when both are present.
 
 Never commit `.env`, keys, logs, or bytecode. `.gitignore` excludes them.
 

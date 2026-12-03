@@ -68,23 +68,17 @@ def _render_result_card(res: AgentRunResult, msg_index: int) -> None:
             )
 
 
-def render_chat_interface(db_ok: bool) -> None:
-    """Render the main AI Intelligence natural-language workspace."""
-    st.markdown(
-        """
-        <div class="au-section-header">
-            <h2>AI Intelligence Workspace</h2>
-            <p>Ask complex questions in plain English. The autonomous agent plans, validates, executes read-only SQLite queries, and synthesizes insights.</p>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-
-    if not CONFIG.has_llm_provider:
-        st.info(
-            "**Fallback Mode Active:** no `XAI_API_KEY`/`GROK_API_KEY` or `GROQ_API_KEY` is configured in `.env`. "
-            "Questions are handled by the local schema-aware NL-to-SQL engine against the real SQLite database. "
-            "Add `XAI_API_KEY` to enable Grok, including general questions, or `GROQ_API_KEY` for Groq database reasoning."
+def render_chat_interface(db_ok: bool, compact: bool = False) -> None:
+    """Render the natural-language workspace, optionally inside the floating popover."""
+    if not compact:
+        st.markdown(
+            """
+            <div class="au-section-header">
+                <h2>AI Intelligence Workspace</h2>
+                <p>Ask anything. University questions use the read-only database agent; other questions are answered by Grok when configured.</p>
+            </div>
+            """,
+            unsafe_allow_html=True,
         )
 
     if not db_ok:
@@ -92,7 +86,7 @@ def render_chat_interface(db_ok: bool) -> None:
         return
 
     # Quick example suggestions
-    with st.expander("Example Questions (Click any prompt to run)", expanded=len(st.session_state.chat_history) == 0):
+    with st.expander("Example Questions", expanded=False):
         cols = st.columns(2)
         for idx, example in enumerate(EXAMPLE_QUESTIONS):
             col = cols[idx % 2]

@@ -18,19 +18,17 @@ from components.sql_inspector import render_sql_inspector
 from config import CONFIG, logger
 from database import DatabaseError, verify_database_file
 from services.context_manager import ContextManager
-from services.llm_service import check_llm_status
 from services.schema_service import inspect_database_schema
 
 st.set_page_config(
     page_title="ALLIANCE UNIVERSITY INTELLIGENCE | YANTRIX 2026",
     page_icon=str(CONFIG.logo_image_path) if CONFIG.logo_image_path.exists() else None,
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="collapsed",
 )
 
 NAV_SECTIONS = [
     "Dashboard",
-    "AI Intelligence",
     "Agent Activity",
     "Database Explorer",
     "SQL Inspector",
@@ -338,6 +336,39 @@ def _inject_custom_css(campus_b64: str) -> None:
             .au-kpi-value {{ font-size: 1.5rem; }}
             [data-testid="stPlotlyChart"], [data-testid="stDataFrame"] {{ min-width: 0; }}
         }}
+
+        /* Top navigation replaces the old sidebar selector. */
+        div[data-testid="stRadio"] [role="radiogroup"] {{
+            gap: 0.35rem;
+            flex-wrap: wrap;
+        }}
+        div[data-testid="stRadio"] label {{
+            border: 1px solid rgba(167, 180, 199, 0.2);
+            border-radius: 999px;
+            padding: 0.35rem 0.75rem;
+            background: rgba(18, 33, 54, 0.75);
+        }}
+        div[data-testid="stRadio"] label:has(input:checked) {{
+            border-color: #D8B66A;
+            background: rgba(216, 182, 106, 0.16);
+        }}
+
+        /* Persistent floating AI entry point. */
+        div[data-testid="stPopover"] {{
+            position: fixed;
+            right: 1.25rem;
+            bottom: 1.25rem;
+            z-index: 1000;
+        }}
+        div[data-testid="stPopover"] > button {{
+            border-radius: 999px;
+            padding: 0.7rem 1rem;
+            background: linear-gradient(135deg, #1E6FA8, #42B8FF);
+            color: #08111F;
+            border: 2px solid rgba(216, 182, 106, 0.85);
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4);
+            font-weight: 800;
+        }}
         </style>
         """,
         unsafe_allow_html=True,
@@ -351,7 +382,7 @@ def _init_session_state(db_ok: bool) -> None:
         st.session_state.chat_history = []
     if "query_history" not in st.session_state:
         st.session_state.query_history = []
-    if "nav_section" not in st.session_state:
+    if "nav_section" not in st.session_state or st.session_state.nav_section not in NAV_SECTIONS:
         st.session_state.nav_section = "Dashboard"
     if "schema_snapshot" not in st.session_state and db_ok:
         try:
@@ -366,54 +397,9 @@ def main() -> None:
     logo_b64 = _load_image_b64(str(CONFIG.logo_image_path))
     _inject_custom_css(campus_b64)
 
-    db_ok, db_status_msg = verify_database_file()
-    llm_ok, llm_status_msg = check_llm_status()
+    db_ok, _db_status_msg = verify_database_file()
     _init_session_state(db_ok)
     snapshot = st.session_state.get("schema_snapshot")
-
-    # Sidebar Navigation & Telemetry
-    with st.sidebar:
-        if logo_b64:
-            st.markdown(
-                f"""
-                <div style="text-align: center; padding: 6px 0 12px 0;">
-                    <div class="au-logo-frame" style="margin: 0 auto 10px auto; width: 76px; height: 76px;">
-                        <img src="data:image/webp;base64,{logo_b64}" alt="Alliance University Emblem" />
-                    </div>
-                    <div style="font-weight: 800; font-size: 0.95rem; letter-spacing: 0.05em; color: #F5F7FA;">
-                        ALLIANCE UNIVERSITY
-                    </div>
-                    <div style="font-size: 0.74rem; color: #D8B66A;">YANTRIX 2026</div>
-                </div>
-                """,
-                unsafe_allow_html=True,
-            )
-
-        selected_nav = st.radio(
-            "Navigation",
-            options=NAV_SECTIONS,
-            index=NAV_SECTIONS.index(st.session_state.nav_section),
-            label_visibility="collapsed",
-        )
-        st.session_state.nav_section = selected_nav
-
-        st.markdown("<hr class='au-divider'/>", unsafe_allow_html=True)
-        st.markdown("**System Connectivity**")
-        if db_ok:
-            st.success(f"DB: {db_status_msg}")
-        else:
-            st.error(f"DB: {db_status_msg}")
-
-        if llm_ok:
-            st.success(f"AI: {llm_status_msg}")
-        else:
-            st.warning(f"AI: {llm_status_msg}")
-
-        st.markdown("<hr class='au-divider'/>", unsafe_allow_html=True)
-        st.caption(
-            f"Session Queries: **{len(st.session_state.query_history)}** • "
-            f"Context Turns: **{len(st.session_state.context_manager.turns)}**"
-        )
 
     # Top Hero Header
     logo_html = (
@@ -421,11 +407,6 @@ def main() -> None:
         if logo_b64
         else ""
     )
-    db_pill_color = "#38D399" if db_ok else "#F87171"
-    ai_pill_color = "#42B8FF" if llm_ok else "#D8B66A"
-    db_pill_text = "SQLite Read-Only Connected" if db_ok else "Database Disconnected"
-    ai_pill_text = f"{CONFIG.llm_provider} Ready" if llm_ok and CONFIG.llm_provider else "Local Schema-Aware Engine"
-
     st.markdown(
         f"""
         <div class="au-hero">
@@ -439,22 +420,33 @@ def main() -> None:
             </div>
             <div class="au-hero-right">
                 <span class="au-badge">{html.escape(CONFIG.hackathon_badge)}</span>
-                <div class="au-status-row">
-                    <span class="au-status-pill" style="border-color: {db_pill_color};">● {db_pill_text}</span>
-                    <span class="au-status-pill" style="border-color: {ai_pill_color};">● {ai_pill_text}</span>
-                </div>
             </div>
         </div>
         """,
         unsafe_allow_html=True,
     )
 
+    # Navigation now lives at the top; the AI entry point remains available from
+    # every page as a floating popover.
+    nav_col, chatbot_col = st.columns([8, 1])
+    with nav_col:
+        selected_nav = st.radio(
+            "Navigate",
+            options=NAV_SECTIONS,
+            index=NAV_SECTIONS.index(st.session_state.nav_section),
+            horizontal=True,
+            label_visibility="collapsed",
+            key="top_navigation",
+        )
+        st.session_state.nav_section = selected_nav
+    with chatbot_col:
+        with st.popover("💬 Ask AI", use_container_width=True):
+            render_chat_interface(db_ok, compact=True)
+
     # Route to selected workspace section
     if selected_nav == "Dashboard":
         render_dashboard(db_ok)
-    elif selected_nav == "AI Intelligence":
-        render_chat_interface(db_ok)
-    elif selected_nav == "Agent Activity":
+    if selected_nav == "Agent Activity":
         render_agent_monitor()
     elif selected_nav == "Database Explorer":
         render_database_explorer(snapshot)
