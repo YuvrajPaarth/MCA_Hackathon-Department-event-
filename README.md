@@ -1,3 +1,5 @@
+**Live deployment:** [Open the Streamlit app](https://t3lwdu8mf9spu324e7vpbh.streamlit.app)
+
 # ALLIANCE UNIVERSITY INTELLIGENCE
 
 **Autonomous University Intelligence System** - *YANTRIX 2026: The Agentic AI Challenge*
