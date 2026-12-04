@@ -123,6 +123,16 @@ def _format_deterministic_answer(
     row_count = len(df)
     lines: list[str] = []
 
+    # Name-only requests should be answered as a clean list, not as a summary
+    # of hidden rows. This is used for questions such as “give teacher names”.
+    if len(df.columns) == 1:
+        column = str(df.columns[0])
+        values = [str(value) for value in df[column].dropna().drop_duplicates().tolist()]
+        label = column.replace("_", " ").title()
+        lines.append(f"Found **{len(values)} {label.lower()}(s)** matching your request:")
+        lines.extend(f"- **{value}**" for value in values)
+        return "\n".join(lines)
+
     if row_count == 1 and len(df.columns) <= 8:
         row = df.iloc[0]
         kv_pairs = ", ".join(f"**{col}**: `{row[col]}`" for col in df.columns)

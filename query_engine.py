@@ -772,43 +772,72 @@ def build_fallback_query_plan(
     internal_result_intent = bool(re.search(r"(?:fail|failed|did not pass).{0,45}(?:internal|internals)", q))
     external_result_intent = bool(re.search(r"(?:pass|passed|cleared).{0,45}(?:external|externals|exam|exams)", q))
     if internal_result_intent and external_result_intent:
-        sql = (
-            "SELECT s.student_id, s.full_name, s.department, s.semester, "
-            "c.course_id, c.course_name, c.faculty_name AS teacher, "
-            "a.internal_marks, a.exam_marks AS external_marks, "
-            "'Fail' AS internal_result, 'Pass' AS external_result "
-            "FROM assessments a "
-            "JOIN students s ON s.student_id = a.student_id "
-            "JOIN courses c ON c.course_id = a.course_id "
-            "WHERE a.internal_marks < 15 AND a.exam_marks >= 35 "
-            "ORDER BY a.internal_marks ASC, a.exam_marks DESC, s.student_id"
+        teacher_only = bool(
+            re.search(r"\bteachers?\s+names?\b|\b(?:only|just)\b.{0,20}\bteachers?\b", q)
+            or re.search(r"\bfacult(?:y|ies)\s+names?\b", q)
         )
-        return FallbackQueryPlan(
-            needs_clarification=False,
-            clarification_question="",
-            is_supported=True,
-            unsupported_reason="",
-            interpretation=(
+        if teacher_only:
+            sql = (
+                "SELECT DISTINCT c.faculty_name AS teacher "
+                "FROM assessments a "
+                "JOIN courses c ON c.course_id = a.course_id "
+                "WHERE a.internal_marks < 15 AND a.exam_marks >= 35 "
+                "ORDER BY teacher"
+            )
+            interpretation = (
+                "Return only distinct teacher names for courses where students failed internal "
+                "assessment (<15/30) but passed external examination (>=35/70)."
+            )
+            expected_result = "Distinct teacher names matching the internal-fail/external-pass conditions."
+            required_columns = ("courses.faculty_name", "assessments.internal_marks", "assessments.exam_marks")
+            execution_plan = (
+                "Join assessments to courses",
+                "Apply internal fail threshold: internal_marks < 15 of 30",
+                "Apply external pass threshold: exam_marks >= 35 of 70",
+                "Return distinct teacher names only",
+            )
+        else:
+            sql = (
+                "SELECT s.student_id, s.full_name, s.department, s.semester, "
+                "c.course_id, c.course_name, c.faculty_name AS teacher, "
+                "a.internal_marks, a.exam_marks AS external_marks, "
+                "'Fail' AS internal_result, 'Pass' AS external_result "
+                "FROM assessments a "
+                "JOIN students s ON s.student_id = a.student_id "
+                "JOIN courses c ON c.course_id = a.course_id "
+                "WHERE a.internal_marks < 15 AND a.exam_marks >= 35 "
+                "ORDER BY a.internal_marks ASC, a.exam_marks DESC, s.student_id"
+            )
+            interpretation = (
                 "Find students who failed internal assessment (<15/30) but passed external "
                 "examination (>=35/70), and show the course teacher."
-            ),
-            required_tables=("students", "courses", "assessments"),
-            required_columns=(
+            )
+            expected_result = "Students, marks, and teachers matching the internal-fail/external-pass conditions."
+            required_columns = (
                 "students.student_id",
                 "students.full_name",
                 "courses.faculty_name",
                 "assessments.internal_marks",
                 "assessments.exam_marks",
-            ),
-            requires_joins=True,
-            requires_aggregation=False,
-            execution_plan=(
+            )
+            execution_plan = (
                 "Join assessment records to students and courses",
                 "Apply internal fail threshold: internal_marks < 15 of 30",
                 "Apply external pass threshold: exam_marks >= 35 of 70",
-            ),
+            )
+        return FallbackQueryPlan(
+            needs_clarification=False,
+            clarification_question="",
+            is_supported=True,
+            unsupported_reason="",
+            interpretation=interpretation,
+            required_tables=("students", "courses", "assessments"),
+            required_columns=required_columns,
+            requires_joins=True,
+            requires_aggregation=False,
+            execution_plan=execution_plan,
             sql_query=sql,
-            expected_result="Students, marks, and teachers matching the internal-fail/external-pass conditions.",
+            expected_result=expected_result,
             recommended_chart="table",
         )
 
