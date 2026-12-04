@@ -95,6 +95,20 @@ def test_internal_above_external_below_question_uses_component_filters() -> None
     assert (result.dataframe["external_marks"] < 25).all()
 
 
+def test_internal_fail_external_pass_question_returns_teacher_records() -> None:
+    agent = AutonomousUniversityAgent()
+    result = agent.run(
+        "Which teacher made students fail in internals but pass in externals?",
+        context_manager=ContextManager(),
+    )
+
+    assert result.status == "completed", result.error_message
+    assert result.row_count > 0
+    assert {"teacher", "internal_marks", "external_marks"}.issubset(result.dataframe.columns)
+    assert (result.dataframe["internal_marks"] < 15).all()
+    assert (result.dataframe["external_marks"] >= 35).all()
+
+
 def test_admission_cohort_question_and_followup_use_result_context() -> None:
     agent = AutonomousUniversityAgent()
     context = ContextManager()

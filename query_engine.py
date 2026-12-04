@@ -190,6 +190,18 @@ def _extract_component_condition(
     return None
 
 
+def is_component_assessment_question(question: str) -> bool:
+    """Identify questions that need exact internal/external mark predicates."""
+    q = question.lower()
+    has_internal = bool(re.search(r"\binternals?\b|\binternal\s+marks?\b", q))
+    has_external = bool(re.search(r"\bexternals?\b|\bexternal\s+marks?\b|\bexams?\b|\bexam\s+marks?\b", q))
+    has_comparison = any(term in q for term in ("more than", "less than", "above", "below", ">", "<", "greater than", "under", "over"))
+    has_result_pair = any(term in q for term in ("failed", "fail", "did not pass")) and any(
+        term in q for term in ("passed", "pass", "cleared")
+    )
+    return has_internal and has_external and (has_comparison or has_result_pair)
+
+
 def _has_pending_fee_intent(question: str) -> bool:
     q = question.lower()
     return any(word in q for word in ("outstanding", "pending", "unpaid", "partial", "due", "owe"))
@@ -754,7 +766,53 @@ def build_fallback_query_plan(
             recommended_chart="scatter",
         )
 
-    # 2b. Component-level mark comparisons, for example “internal marks > 25
+    # 2b. Component-level pass/fail questions. The SQLite schema stores marks,
+    # not a pass/fail flag, so use transparent 50% component thresholds:
+    # internal 15/30 and external (exam) 35/70.
+    internal_result_intent = bool(re.search(r"(?:fail|failed|did not pass).{0,45}(?:internal|internals)", q))
+    external_result_intent = bool(re.search(r"(?:pass|passed|cleared).{0,45}(?:external|externals|exam|exams)", q))
+    if internal_result_intent and external_result_intent:
+        sql = (
+            "SELECT s.student_id, s.full_name, s.department, s.semester, "
+            "c.course_id, c.course_name, c.faculty_name AS teacher, "
+            "a.internal_marks, a.exam_marks AS external_marks, "
+            "'Fail' AS internal_result, 'Pass' AS external_result "
+            "FROM assessments a "
+            "JOIN students s ON s.student_id = a.student_id "
+            "JOIN courses c ON c.course_id = a.course_id "
+            "WHERE a.internal_marks < 15 AND a.exam_marks >= 35 "
+            "ORDER BY a.internal_marks ASC, a.exam_marks DESC, s.student_id"
+        )
+        return FallbackQueryPlan(
+            needs_clarification=False,
+            clarification_question="",
+            is_supported=True,
+            unsupported_reason="",
+            interpretation=(
+                "Find students who failed internal assessment (<15/30) but passed external "
+                "examination (>=35/70), and show the course teacher."
+            ),
+            required_tables=("students", "courses", "assessments"),
+            required_columns=(
+                "students.student_id",
+                "students.full_name",
+                "courses.faculty_name",
+                "assessments.internal_marks",
+                "assessments.exam_marks",
+            ),
+            requires_joins=True,
+            requires_aggregation=False,
+            execution_plan=(
+                "Join assessment records to students and courses",
+                "Apply internal fail threshold: internal_marks < 15 of 30",
+                "Apply external pass threshold: exam_marks >= 35 of 70",
+            ),
+            sql_query=sql,
+            expected_result="Students, marks, and teachers matching the internal-fail/external-pass conditions.",
+            recommended_chart="table",
+        )
+
+    # 2c. Component-level mark comparisons, for example “internal marks > 25
     # but external/exam marks < 25”. Keep this ahead of the generic performance
     # and faculty branches so the specific predicates are not lost.
     internal_condition = _extract_component_condition(

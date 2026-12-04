@@ -12,7 +12,7 @@ import pandas as pd
 
 from config import CONFIG, logger
 from database import DatabaseError, QueryExecutionResult, execute_validated_sql
-from query_engine import FallbackQueryPlan, build_fallback_query_plan
+from query_engine import FallbackQueryPlan, build_fallback_query_plan, is_component_assessment_question
 from services.context_manager import ContextManager, ConversationTurn
 from services.llm_service import LLMQueryPlan, LLMServiceError, UniversityLLMService
 from services.schema_service import (
@@ -237,7 +237,14 @@ class AutonomousUniversityAgent:
         plan: LLMQueryPlan | FallbackQueryPlan | None = None
         fallback_reason: str | None = None
 
-        if CONFIG.has_llm_provider:
+        # Keep precise component-level assessment predicates deterministic. This
+        # prevents a remote model from collapsing a new internal/external
+        # question into a previously seen attendance query.
+        if is_component_assessment_question(question):
+            plan = build_fallback_query_plan(question, snapshot, context_manager)
+            mode = "Fallback Engine (Local Schema-Aware)"
+            fallback_reason = "Exact internal/external assessment filter handled locally."
+        elif CONFIG.has_llm_provider:
             try:
                 plan = self.llm_service.plan_query(question, schema_prompt, context_prompt)
                 mode = f"{CONFIG.llm_provider} ({plan.model_used})"

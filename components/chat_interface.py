@@ -8,32 +8,6 @@ import streamlit as st
 from agent import AgentRunResult, AgentTraceStep, AutonomousUniversityAgent
 from config import CONFIG
 
-EXAMPLE_QUESTIONS = [
-    "How many students are enrolled in each department?",
-    "Which department has the highest number of students?",
-    "Show students whose attendance is below 75%.",
-    "Which students have outstanding fee balances?",
-    "What is the average examination mark for each department?",
-    "Find students who have low attendance and low academic performance.",
-    "Which courses have the highest average examination marks?",
-    "Compare student performance across departments.",
-    "Show the total fees, amount paid and pending balance for students.",
-    "Which faculty members handle the courses in the MCA department?",
-]
-
-QUICK_PROMPTS = [
-    ("📊 Attendance", "Show students whose attendance is below 75%."),
-    ("💳 Fees", "Which students have outstanding fee balances?"),
-    ("📚 Courses", "Which courses have the highest average examination marks?"),
-    ("🔎 Compare", "Compare student performance across departments."),
-]
-
-
-def _queue_prompt(prompt: str) -> None:
-    """Queue a starter prompt for the same render cycle."""
-    st.session_state.pending_prompt = prompt
-
-
 def _render_result_card(res: AgentRunResult, msg_index: int) -> None:
     """Render AI response, SQL preview, visualization, and tabular results."""
     if res.status == "general":
@@ -152,20 +126,6 @@ def render_chat_interface(db_ok: bool, compact: bool = False) -> None:
             unsafe_allow_html=True,
         )
 
-    st.markdown('<div class="au-chat-quick-label">Start with a topic</div>', unsafe_allow_html=True)
-    quick_cols = st.columns(2)
-    for idx, (label, prompt) in enumerate(QUICK_PROMPTS):
-        if quick_cols[idx % 2].button(label, key=f"quick_q_{idx}", use_container_width=True):
-            _queue_prompt(prompt)
-
-    # Quick example suggestions
-    with st.expander("Example Questions", expanded=False):
-        cols = st.columns(2)
-        for idx, example in enumerate(EXAMPLE_QUESTIONS):
-            col = cols[idx % 2]
-            if col.button(example, key=f"ex_q_{idx}", use_container_width=True):
-                _queue_prompt(example)
-
     # Controls bar
     ctrl_col1, ctrl_col2 = st.columns([4, 1])
     with ctrl_col1:
@@ -211,8 +171,6 @@ def render_chat_interface(db_ok: bool, compact: bool = False) -> None:
     prompt_to_run = None
     if submitted and user_question.strip():
         prompt_to_run = user_question.strip()
-    elif st.session_state.get("pending_prompt"):
-        prompt_to_run = st.session_state.pop("pending_prompt")
 
     if prompt_to_run:
         st.markdown(
