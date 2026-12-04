@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -51,26 +52,27 @@ class ContextManager:
         if not self.turns:
             return False
         q = question.lower().strip()
-        followup_markers = (
-            "them",
-            "those",
-            "these",
-            "they",
-            "their",
-            "that department",
-            "that course",
-            "among them",
-            "out of those",
-            "which of them",
-            "filter them",
-            "only ",
-            "what about ",
-            "how many of them",
-            "sort them",
-            "top 5 of",
-            "top 10 of",
+        # Do not treat ordinary modifiers such as “only names” or “only MCA
+        # students” as follow-ups. They are new intents unless the user uses an
+        # explicit reference to the previous result.
+        followup_patterns = (
+            r"\bthem\b",
+            r"\bthose\b",
+            r"\bthese\b",
+            r"\bthey\b",
+            r"\btheir\b",
+            r"\bthat\s+department\b",
+            r"\bthat\s+course\b",
+            r"\bamong\s+them\b",
+            r"\bout\s+of\s+those\b",
+            r"\bwhich\s+of\s+them\b",
+            r"\bfilter\s+them\b",
+            r"\bwhat\s+about\s+(?:them|those|these)\b",
+            r"\bhow\s+many\s+of\s+them\b",
+            r"\bsort\s+them\b",
+            r"\btop\s+\d+\s+of\s+(?:them|those|these)\b",
         )
-        return any(marker in q for marker in followup_markers)
+        return any(re.search(pattern, q) for pattern in followup_patterns)
 
     def format_context_for_llm(self) -> str:
         """Format recent turns concisely for LLM prompt grounding."""
