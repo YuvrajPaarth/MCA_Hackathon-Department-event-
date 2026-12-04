@@ -6,7 +6,7 @@ import html
 
 import streamlit as st
 
-from auth import ROLES, authenticate, register_user
+from auth import AUTH_REMEMBERED_EMAIL_KEY, ROLES, authenticate, normalize_email, register_user
 from config import CONFIG
 from theme import THEME_OPTIONS
 
@@ -54,11 +54,18 @@ def render_auth_page(logo_b64: str) -> None:
 
     with sign_in_tab:
         with st.form("sign_in_form", clear_on_submit=False):
+            if "sign_in_email" not in st.session_state and st.session_state.get(AUTH_REMEMBERED_EMAIL_KEY):
+                st.session_state["sign_in_email"] = st.session_state[AUTH_REMEMBERED_EMAIL_KEY]
             email = st.text_input("Email address", placeholder="you@university.edu", key="sign_in_email")
             password = st.text_input("Password", type="password", key="sign_in_password")
+            remember_email = st.checkbox("Remember my username", value=bool(st.session_state.get(AUTH_REMEMBERED_EMAIL_KEY)))
             submitted = st.form_submit_button("Sign in", type="primary", use_container_width=True)
 
         if submitted:
+            if remember_email:
+                st.session_state[AUTH_REMEMBERED_EMAIL_KEY] = normalize_email(email)
+            else:
+                st.session_state[AUTH_REMEMBERED_EMAIL_KEY] = ""
             ok, message = authenticate(email, password)
             if ok:
                 st.success(message)
@@ -92,7 +99,7 @@ def render_auth_page(logo_b64: str) -> None:
         """
         <div class="au-auth-note">
             <strong>Prototype access</strong>
-            <span>Accounts are kept securely hashed in this browser session only. Connect campus SSO or an approved identity provider before production deployment.</span>
+            <span>Created accounts are saved in a separate local auth store using salted PBKDF2 password hashes. Passwords are never stored as plaintext. Use university SSO or an approved identity provider for production deployment.</span>
         </div>
         """,
         unsafe_allow_html=True,

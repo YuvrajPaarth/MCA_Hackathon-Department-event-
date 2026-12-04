@@ -17,3 +17,26 @@ def test_password_hash_is_salted_and_verifies() -> None:
 
 def test_email_normalization() -> None:
     assert normalize_email("  Teacher@University.EDU ") == "teacher@university.edu"
+
+
+def test_persisted_auth_store_keeps_hashes_not_plaintext(monkeypatch, tmp_path) -> None:
+    import auth
+
+    store_path = tmp_path / "auth_users.json"
+    monkeypatch.setattr(auth, "AUTH_STORE_PATH", store_path)
+    digest, salt = auth.hash_password("correct horse battery staple")
+    auth._save_persisted_users(
+        {
+            "teacher@university.edu": {
+                "full_name": "Teacher",
+                "email": "teacher@university.edu",
+                "role": "Teacher",
+                "password_digest": digest,
+                "password_salt": salt,
+            }
+        }
+    )
+
+    loaded = auth._load_persisted_users()
+    assert loaded["teacher@university.edu"]["password_digest"] == digest
+    assert "correct horse battery staple" not in store_path.read_text(encoding="utf-8")

@@ -46,7 +46,7 @@ python3 -m streamlit run app.py
 
 ## Sign in and roles
 
-The first screen is a sign-in gate with a **Create account** tab. A new account captures a name, email, role (`Teacher`, `Staff`, `Administrator`, or `Analyst`), and password. Passwords are salted and PBKDF2-hashed; the prototype keeps account records in the current Streamlit browser session only. Use the sign-out button in the workspace header to end the session. For production, replace this local gate with the university's SSO or an approved identity provider before enabling persistent accounts.
+The first screen is a sign-in gate with a **Create account** tab. A new account captures a name, email, role (`Teacher`, `Staff`, `Administrator`, or `Analyst`), and password. Accounts are saved in the separate ignored `auth_users.json` store and passwords are salted and PBKDF2-hashed; plaintext passwords are never written. The sign-in form can remember the username for the current browser session. For production, replace this local prototype store with the university's SSO or an approved identity provider and durable user database.
 
 ### Windows (PowerShell)
 

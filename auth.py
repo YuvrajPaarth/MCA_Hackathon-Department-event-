@@ -6,14 +6,21 @@ import base64
 import binascii
 import hashlib
 import hmac
+import json
+import os
 import re
 import secrets
+import tempfile
 from dataclasses import dataclass
+from pathlib import Path
 
 import streamlit as st
 
 AUTH_USERS_KEY = "_auth_users"
 AUTH_USER_KEY = "_auth_user"
+AUTH_REMEMBERED_EMAIL_KEY = "_auth_remembered_email"
+BASE_DIR = Path(__file__).resolve().parent
+AUTH_STORE_PATH = Path(os.getenv("AUTH_USERS_PATH", str(BASE_DIR / "auth_users.json")))
 PASSWORD_ITERATIONS = 240_000
 EMAIL_PATTERN = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
 ROLES = ("Teacher", "Staff", "Administrator", "Analyst")
@@ -58,12 +65,42 @@ def verify_password(password: str, encoded_digest: str, encoded_salt: str) -> bo
     return hmac.compare_digest(digest, encoded_digest)
 
 
+def _load_persisted_users() -> dict[str, dict[str, str]]:
+    """Load hashed accounts from the separate local auth store, if present."""
+    try:
+        if not AUTH_STORE_PATH.exists():
+            return {}
+        payload = json.loads(AUTH_STORE_PATH.read_text(encoding="utf-8"))
+        return payload if isinstance(payload, dict) else {}
+    except (OSError, ValueError, TypeError):
+        return {}
+
+
+def _save_persisted_users(users: dict[str, dict[str, str]]) -> None:
+    """Atomically persist account hashes without ever writing plaintext passwords."""
+    AUTH_STORE_PATH.parent.mkdir(parents=True, exist_ok=True)
+    fd, temp_name = tempfile.mkstemp(prefix="auth_users_", suffix=".tmp", dir=AUTH_STORE_PATH.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump(users, handle, ensure_ascii=True, indent=2)
+            handle.write("\n")
+        os.chmod(temp_name, 0o600)
+        os.replace(temp_name, AUTH_STORE_PATH)
+    finally:
+        try:
+            os.unlink(temp_name)
+        except FileNotFoundError:
+            pass
+
+
 def init_auth_state() -> None:
-    """Initialize the session-only identity store."""
+    """Initialize session identity and load persistent hashed accounts."""
     if AUTH_USERS_KEY not in st.session_state:
-        st.session_state[AUTH_USERS_KEY] = {}
+        st.session_state[AUTH_USERS_KEY] = _load_persisted_users()
     if AUTH_USER_KEY not in st.session_state:
         st.session_state[AUTH_USER_KEY] = None
+    if AUTH_REMEMBERED_EMAIL_KEY not in st.session_state:
+        st.session_state[AUTH_REMEMBERED_EMAIL_KEY] = ""
 
 
 def current_user() -> AuthUser | None:
@@ -95,13 +132,18 @@ def register_user(full_name: str, email: str, password: str, role: str) -> tuple
         return False, "An account with this email already exists in this session."
 
     digest, salt = hash_password(password)
-    st.session_state[AUTH_USERS_KEY][clean_email] = {
+    record = {
         "full_name": clean_name,
         "email": clean_email,
         "role": role,
         "password_digest": digest,
         "password_salt": salt,
     }
+    st.session_state[AUTH_USERS_KEY][clean_email] = record
+    try:
+        _save_persisted_users(st.session_state[AUTH_USERS_KEY])
+    except OSError:
+        return False, "Account could not be saved. Check the auth store permissions."
     st.session_state[AUTH_USER_KEY] = {
         "full_name": clean_name,
         "email": clean_email,
@@ -111,7 +153,7 @@ def register_user(full_name: str, email: str, password: str, role: str) -> tuple
 
 
 def authenticate(email: str, password: str) -> tuple[bool, str]:
-    """Authenticate a session-scoped account without exposing password details."""
+    """Authenticate a persisted hashed account without exposing password details."""
     init_auth_state()
     clean_email = normalize_email(email)
     record = st.session_state[AUTH_USERS_KEY].get(clean_email)

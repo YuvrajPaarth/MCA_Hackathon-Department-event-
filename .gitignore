@@ -3,6 +3,8 @@
 .env.*
 !.env.example
 .streamlit/secrets.toml
+auth_users.json
+auth_users_*.tmp
 
 # Python bytecode and test artifacts
 __pycache__/
