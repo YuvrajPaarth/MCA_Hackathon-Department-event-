@@ -166,6 +166,30 @@ def _extract_marks_threshold(question: str, default_val: float = 50.0) -> float:
     return float(match.group(1)) if match else default_val
 
 
+def _extract_component_condition(
+    question: str,
+    component_terms: tuple[str, ...],
+) -> tuple[str, float] | None:
+    """Extract a comparison attached to internal or external/exam marks."""
+    terms = "(?:" + "|".join(re.escape(term) for term in component_terms) + ")"
+    operators = r"(?:more than|greater than|above|over|at least|>=|>|less than|below|under|at most|<=|<)"
+    number = r"(\d+(?:\.\d+)?)"
+    # Support both “internal marks above 25” and “above 25 in internals”.
+    patterns = (
+        rf"{terms}\s*(?:marks?|scores?)?\s*(?:is|are)?\s*{operators}\s*{number}",
+        rf"{operators}\s*{number}\s*(?:marks?|scores?)?\s*(?:in|for|of)\s*{terms}",
+    )
+    for pattern in patterns:
+        match = re.search(pattern, question, flags=re.IGNORECASE)
+        if not match:
+            continue
+        phrase = match.group(0).lower()
+        value = float(match.group(1))
+        operator = "<=" if any(token in phrase for token in ("at most", "<=", " less ")) else "<" if any(token in phrase for token in ("less than", "below", "under", "<")) else ">=" if any(token in phrase for token in ("at least", ">=")) else ">"
+        return operator, value
+    return None
+
+
 def _has_pending_fee_intent(question: str) -> bool:
     q = question.lower()
     return any(word in q for word in ("outstanding", "pending", "unpaid", "partial", "due", "owe"))
@@ -728,6 +752,59 @@ def build_fallback_query_plan(
             sql_query=sql,
             expected_result="List of students facing both low attendance and low academic marks.",
             recommended_chart="scatter",
+        )
+
+    # 2b. Component-level mark comparisons, for example “internal marks > 25
+    # but external/exam marks < 25”. Keep this ahead of the generic performance
+    # and faculty branches so the specific predicates are not lost.
+    internal_condition = _extract_component_condition(
+        raw, ("internal", "internals", "internal mark", "internal marks")
+    )
+    external_condition = _extract_component_condition(
+        raw,
+        ("external", "externals", "external mark", "external marks", "exam", "exams", "exam mark", "exam marks"),
+    )
+    if internal_condition and external_condition:
+        internal_op, internal_value = internal_condition
+        external_op, external_value = external_condition
+        sql = (
+            "SELECT s.student_id, s.full_name, s.department, s.semester, "
+            "c.course_id, c.course_name, c.faculty_name AS teacher, "
+            "a.internal_marks, a.exam_marks AS external_marks, a.assignment_score "
+            "FROM assessments a "
+            "JOIN students s ON s.student_id = a.student_id "
+            "JOIN courses c ON c.course_id = a.course_id "
+            f"WHERE a.internal_marks {internal_op} {internal_value:g} "
+            f"AND a.exam_marks {external_op} {external_value:g} "
+            "ORDER BY a.internal_marks DESC, a.exam_marks ASC, s.student_id"
+        )
+        return FallbackQueryPlan(
+            needs_clarification=False,
+            clarification_question="",
+            is_supported=True,
+            unsupported_reason="",
+            interpretation=(
+                f"Find students whose internal marks are {internal_op} {internal_value:g} "
+                f"and external (exam) marks are {external_op} {external_value:g}; include the course teacher."
+            ),
+            required_tables=("students", "courses", "assessments"),
+            required_columns=(
+                "students.student_id",
+                "students.full_name",
+                "courses.faculty_name",
+                "assessments.internal_marks",
+                "assessments.exam_marks",
+            ),
+            requires_joins=True,
+            requires_aggregation=False,
+            execution_plan=(
+                "Join assessment records to students and courses",
+                f"Filter internal_marks {internal_op} {internal_value:g}",
+                f"Filter exam_marks (external marks) {external_op} {external_value:g}",
+            ),
+            sql_query=sql,
+            expected_result="Student assessment records matching both mark conditions, with course teacher names.",
+            recommended_chart="table",
         )
 
     # 3. Faculty & courses queries

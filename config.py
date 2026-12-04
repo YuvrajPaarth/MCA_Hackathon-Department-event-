@@ -15,6 +15,15 @@ load_dotenv(BASE_DIR / ".env")
 
 def _streamlit_secret(name: str, default: str = "") -> str:
     """Read a deployment secret without requiring Streamlit secrets locally."""
+    # Avoid touching ``st.secrets`` on a normal local checkout. Streamlit emits
+    # a visible exception when no secrets.toml exists, which can prevent the
+    # app from completing its first render.
+    secret_paths = (
+        BASE_DIR / ".streamlit" / "secrets.toml",
+        Path.home() / ".streamlit" / "secrets.toml",
+    )
+    if not any(path.exists() for path in secret_paths):
+        return default
     try:
         import streamlit as st
 

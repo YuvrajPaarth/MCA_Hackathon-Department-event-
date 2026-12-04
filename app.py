@@ -8,6 +8,17 @@ from pathlib import Path
 
 import streamlit as st
 
+# Streamlit requires page configuration before any imported module can emit UI
+# elements (including secrets lookup errors). Keep this as the first command.
+_APP_BASE_DIR = Path(__file__).resolve().parent
+_APP_LOGO_PATH = _APP_BASE_DIR / "assets" / "alliance_logo.webp"
+st.set_page_config(
+    page_title="ALLIANCE UNIVERSITY INTELLIGENCE | YANTRIX 2026",
+    page_icon=str(_APP_LOGO_PATH) if _APP_LOGO_PATH.exists() else None,
+    layout="wide",
+    initial_sidebar_state="collapsed",
+)
+
 from auth import current_user, init_auth_state, sign_out
 from components.agent_monitor import render_agent_monitor
 from components.analytics_dashboard import render_analytics_dashboard
@@ -23,13 +34,6 @@ from database import DatabaseError, verify_database_file
 from services.context_manager import ContextManager
 from services.schema_service import inspect_database_schema
 from theme import THEME_OPTIONS, current_theme, init_theme_state
-
-st.set_page_config(
-    page_title="ALLIANCE UNIVERSITY INTELLIGENCE | YANTRIX 2026",
-    page_icon=str(CONFIG.logo_image_path) if CONFIG.logo_image_path.exists() else None,
-    layout="wide",
-    initial_sidebar_state="collapsed",
-)
 
 NAV_SECTIONS = [
     "Dashboard",

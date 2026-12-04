@@ -82,6 +82,19 @@ def test_cross_domain_filters_are_all_applied() -> None:
     assert (result.dataframe["pending_balance"] > 0).all()
 
 
+def test_internal_above_external_below_question_uses_component_filters() -> None:
+    agent = AutonomousUniversityAgent()
+    result = agent.run(
+        "Which students or teachers got more than 25 marks in internals but less than 25 marks in externals?",
+        context_manager=ContextManager(),
+    )
+
+    assert result.status == "completed", result.error_message
+    assert {"internal_marks", "external_marks", "teacher"}.issubset(result.dataframe.columns)
+    assert (result.dataframe["internal_marks"] > 25).all()
+    assert (result.dataframe["external_marks"] < 25).all()
+
+
 def test_admission_cohort_question_and_followup_use_result_context() -> None:
     agent = AutonomousUniversityAgent()
     context = ContextManager()
