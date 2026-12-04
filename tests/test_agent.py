@@ -109,6 +109,19 @@ def test_internal_fail_external_pass_question_returns_teacher_records() -> None:
     assert (result.dataframe["external_marks"] >= 35).all()
 
 
+def test_name_only_internal_fail_external_pass_question_returns_student_names() -> None:
+    agent = AutonomousUniversityAgent()
+    result = agent.run(
+        "I just want names who failed in the internals and passed in the externals.",
+        context_manager=ContextManager(),
+    )
+
+    assert result.status == "completed", result.error_message
+    assert result.dataframe.columns.tolist() == ["student_name"]
+    assert result.row_count > 0
+    assert "student name(s)" in result.answer
+
+
 def test_admission_cohort_question_and_followup_use_result_context() -> None:
     agent = AutonomousUniversityAgent()
     context = ContextManager()

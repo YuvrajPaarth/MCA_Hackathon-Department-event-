@@ -776,7 +776,33 @@ def build_fallback_query_plan(
             re.search(r"\bteachers?\s+names?\b|\b(?:only|just)\b.{0,20}\bteachers?\b", q)
             or re.search(r"\bfacult(?:y|ies)\s+names?\b", q)
         )
-        if teacher_only:
+        # If the user says “just want names” without naming teachers, the
+        # natural subject is the students who match the predicates.
+        student_name_only = not teacher_only and bool(
+            re.search(r"\b(?:only|just)\b.{0,25}\bnames?\b", q)
+            or re.search(r"\b(?:give|show|list|return)\b.{0,25}\bnames?\b", q)
+        )
+        if student_name_only:
+            sql = (
+                "SELECT DISTINCT s.full_name AS student_name "
+                "FROM assessments a "
+                "JOIN students s ON s.student_id = a.student_id "
+                "WHERE a.internal_marks < 15 AND a.exam_marks >= 35 "
+                "ORDER BY student_name"
+            )
+            interpretation = (
+                "Return only distinct student names for students who failed internal "
+                "assessment (<15/30) but passed external examination (>=35/70)."
+            )
+            expected_result = "Distinct student names matching the internal-fail/external-pass conditions."
+            required_columns = ("students.full_name", "assessments.internal_marks", "assessments.exam_marks")
+            execution_plan = (
+                "Join assessments to students",
+                "Apply internal fail threshold: internal_marks < 15 of 30",
+                "Apply external pass threshold: exam_marks >= 35 of 70",
+                "Return distinct student names only",
+            )
+        elif teacher_only:
             sql = (
                 "SELECT DISTINCT c.faculty_name AS teacher "
                 "FROM assessments a "

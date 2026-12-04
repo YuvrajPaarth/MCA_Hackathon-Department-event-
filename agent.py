@@ -530,7 +530,12 @@ class AutonomousUniversityAgent:
         # STEP 9 - RESPOND
         s9 = time.perf_counter()
         answer_text = ""
-        if CONFIG.has_llm_provider and mode.startswith(("Grok", "Groq")) and not df.empty:
+        # Keep name-only/list queries deterministic. An LLM summary can hide or
+        # paraphrase the exact names the user requested, even when SQL is right.
+        name_only_result = len(df.columns) == 1 and str(df.columns[0]).lower() in {
+            "student_name", "teacher", "faculty_name", "full_name"
+        }
+        if CONFIG.has_llm_provider and mode.startswith(("Grok", "Groq")) and not df.empty and not name_only_result:
             try:
                 sample_json = json.dumps(df.head(25).to_dict(orient="records"), default=str)
                 answer_text = self.llm_service.synthesize_answer(
